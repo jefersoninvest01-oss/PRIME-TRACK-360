@@ -40,6 +40,20 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 
 Além disso: **assistente IA local** (botão flutuante “IA Ajuda”, respostas programadas sobre todos os módulos, sem IA externa e sem enviar dados) com **tour guiado de 6 passos na primeira entrada** (reabrível pelo assistente), backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
 
+## Telas
+
+### Entrada
+![PrimeTrack 360 — tela de login](docs/login.svg)
+
+### Fechamento & DRE da Viagem
+![PrimeTrack 360 — DRE da viagem](docs/dre.svg)
+
+### GPS Real do Motorista & Alertas
+![PrimeTrack 360 — GPS real e alertas](docs/gps-real.svg)
+
+### Planos & Ativação
+![PrimeTrack 360 — planos](docs/planos.svg)
+
 ## Como usar
 
 - **Online (principal, Vercel):** abra https://prime-track-360.vercel.app
