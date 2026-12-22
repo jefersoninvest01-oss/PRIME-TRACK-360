@@ -30,6 +30,7 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 | 8 | **Manutenção** | Controle preventivo da frota |
 | 9 | **Jornada Lei 13.103** | Controle de jornada e descanso do motorista |
 | 10 | **Copiloto WhatsApp** | Mensagens prontas para motorista/cliente com número sanitizado |
+| 11 | **Fechamento & DRE da Viagem** | Custo real por viagem (diesel, km vazio, pedágio, motorista, manutenção, pneus, seguro, imposto, estadia), margem, frete mínimo de equilíbrio, veredito aprovar/revisar/recusar, histórico salvo e exportação CSV |
 
 Além disso: assistente de IA no sistema para ajudar o usuário, backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
 
