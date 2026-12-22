@@ -20,7 +20,7 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 
 | # | Módulo | O que faz |
 |---|--------|-----------|
-| 1 | **Torre de Controle 3D** | Mapa MapLibre GL com camadas satélite / escuro / relevo / ruas, marcadores de veículos, rota calculada via OSRM e fallback Leaflet |
+| 1 | **Torre de Controle 3D** | Mapa MapLibre GL com camadas satélite com ruas/nomes, escuro tático legível, relevo e ruas (OpenStreetMap), pontos reais do OpenStreetMap com liga/desliga (pontos de apoio, oficinas, PRF/polícia, hospitais e pedágios, via Overpass), marcadores de veículos, rota calculada via OSRM e fallback Leaflet |
 | 2 | **Radar de carga de retorno** | Oportunidades de frete de retorno para reduzir quilômetro vazio |
 | 3 | **Estoque WMS** | Controle de estoque/armazém integrado à operação |
 | 4 | **Simulador fiscal CBS/IBS** | Estimativa de impacto da Reforma Tributária no frete |
@@ -44,7 +44,7 @@ Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar
 ## Tecnologia
 
 - HTML, CSS e JavaScript puros (arquivo único `index.html`)
-- [MapLibre GL](https://maplibre.org/) — mapa 3D com tiles Esri / Carto / OpenStreetMap
+- [MapLibre GL](https://maplibre.org/) — mapa 3D com tiles Esri / OpenStreetMap e pontos de interesse reais via Overpass (OpenStreetMap)
 - [Leaflet](https://leafletjs.com/) — fallback do mapa se o CDN principal falhar
 - [OSRM](https://project-osrm.org/) — cálculo de rotas rodoviárias
 - `localStorage` — persistência local nesta versão demonstrativa
@@ -64,6 +64,7 @@ Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar
 Transparência faz parte do produto. Nesta versão:
 
 - ⚠️ **Frota, telemetria, bloqueio, cerca eletrônica e alertas são simulados.** O mapa e as rotas são reais; a posição dos caminhões, não — ainda não há GPS/rastreador conectado.
+- ⚠️ **Pontos de interesse são dados abertos da comunidade OpenStreetMap** (apoio, oficinas, polícia/PRF, hospitais, pedágios): reais, mas podem estar incompletos ou desatualizados — não são lista oficial da PRF, de concessionárias nem de hospitais. A busca depende da API pública Overpass, que pode estar ocupada em alguns momentos.
 - ⚠️ **Sem login e sem multiusuário.** Existe um adaptador Appwrite no código, mas ele **não está conectado** (sem endpoint/projeto configurado). Hoje não é um SaaS multi-cliente.
 - ⚠️ **Cálculos são estimativas de planejamento** (fiscal CBS/IBS, piso ANTT, diesel, jornada). Validar com contador e com a tabela oficial vigente antes de uso real.
 - ⚠️ Dados só neste navegador (`localStorage`); limpar o navegador apaga os cadastros sem backup exportado.

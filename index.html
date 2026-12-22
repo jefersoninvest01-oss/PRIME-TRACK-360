@@ -887,7 +887,7 @@
         .map-stage-wrap {
           border: 1px solid rgba(255,255,255,.42);
           box-shadow: 0 28px 64px rgba(0,0,0,.72), 0 0 30px rgba(0,229,255,.24), inset 0 1px 0 rgba(255,255,255,.4);
-          background: #000;
+          background: #22303f;
         }
         .map-toolbar {
           background: var(--gloss), linear-gradient(180deg, #34343e, #09090c);
@@ -900,6 +900,14 @@
         }
         .live-dot { background: #00e676; box-shadow: 0 0 12px #00e676; animation: pt360-pulse 1.8s ease-in-out infinite; }
         .fleet-pin-3d { background: var(--grad); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.55); box-shadow: 0 0 20px rgba(0,229,255,.9), inset 0 1px 0 rgba(255,255,255,.8); }
+        .poi-pin {
+          width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+          font-size: 9px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6);
+          border: 2px solid #fff; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.55);
+        }
+        .poi-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+        .poi-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid #fff; vertical-align: -1px; }
+        #poi-status { font-size: .78rem; color: #cbd5e1; }
         .demo-seal {
           background: var(--gloss), linear-gradient(120deg, #1c1c22, #000);
           border: 1px solid rgba(0,229,255,.72); color: #fff;
@@ -1012,24 +1020,43 @@
           url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
           attr: "&copy; Esri Satélite",
           maxzoom: 18,
+          // Ruas, rodovias e nomes de cidades por cima da imagem de satélite
+          overlays: [
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+          ],
+          paint: { "raster-brightness-min": 0.06, "raster-contrast": 0.06 },
         },
         dark: {
           label: "Escuro Tático",
-          url: "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-          attr: "&copy; CartoDB Dark",
-          maxzoom: 19,
+          // Cinza escuro legível (ruas claras) em vez do dark_all quase preto
+          url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+          attr: "&copy; Esri Dark Gray",
+          maxzoom: 16,
+          overlays: [
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+          ],
+          paint: {
+            "raster-brightness-min": 0.22,
+            "raster-brightness-max": 1,
+            "raster-contrast": 0.18,
+            "raster-saturation": 0.08,
+          },
         },
         topo: {
           label: "Relevo",
           url: "https://tile.opentopomap.org/{z}/{x}/{y}.png",
           attr: "&copy; OpenTopoMap",
           maxzoom: 17,
+          paint: { "raster-brightness-min": 0.05, "raster-contrast": 0.05 },
         },
         osm: {
-          label: "Mapa Padrão",
-          url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+          label: "Mapa Padrão • Ruas",
+          // Sem {s}: o MapLibre não resolve subdomínio e o tile nunca carregava
+          url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
           attr: "&copy; OpenStreetMap",
           maxzoom: 19,
+          paint: { "raster-brightness-min": 0.03, "raster-contrast": 0.04 },
         },
       };
 
@@ -1079,6 +1106,7 @@
         mapPitch3D: 54,
         mapBearing: -10,
         liveTracking: true,
+        poiLayers: { apoio: true, oficinas: false, policia: true, hospital: false, pedagio: true },
         wmsFilters: {
           query: "",
           category: "ALL",
@@ -1338,6 +1366,10 @@
       let state = loadState();
       let map3D = null;
       let mapMarkers3D = [];
+      let poiMarkers = [];
+      let poiCache = [];
+      let poiFetchSeq = 0;
+      let poiMoveTimer = null;
       let liveInterval = null;
 
       function loadState() {
@@ -1361,6 +1393,7 @@
               ...(parsed.sharedTrip || {}),
             },
             tripDre: { ...deepClone(DEFAULT_STATE.tripDre), ...(parsed.tripDre || {}) },
+            poiLayers: { ...deepClone(DEFAULT_STATE.poiLayers), ...(parsed.poiLayers || {}) },
             tripClosures: Array.isArray(parsed.tripClosures) ? parsed.tripClosures.slice(0,100) : [],
           };
           merged.fleet =
@@ -1700,6 +1733,11 @@
                 <button class="secondary" onclick="resetMapCamera3D()">Visão Geral</button>
                 <button class="action" onclick="toggleExpandMap()">Tela Grande</button>
               </div>
+              <div class="poi-row">
+                <strong style="font-size:.82rem;">Pontos reais (OpenStreetMap):</strong>
+                ${Object.entries(POI_CATEGORIES).map(([k, c]) => `<button class="secondary ${state.poiLayers && state.poiLayers[k] ? "active-tool" : ""}" id="poi-btn-${k}" onclick="togglePoiLayer('${k}')"><span class="poi-dot" style="background:${c.color}"></span>${c.label}</button>`).join("")}
+                <span id="poi-status">Ative uma camada e aproxime o mapa. Fonte: OpenStreetMap (dados da comunidade, podem estar incompletos).</span>
+              </div>
             </div>
             <div id="map"></div>
           </div>
@@ -1790,27 +1828,151 @@
         initExecutiveMap3D();
       }
 
+      // Pontos reais do OpenStreetMap (Overpass). Dados da comunidade:
+      // úteis e reais, mas podem estar incompletos — não é lista oficial
+      // da PRF, de concessionárias de pedágio nem de hospitais.
+      const POI_CATEGORIES = {
+        apoio: { label: "Pontos de Apoio", sigla: "AP", color: "#f59e0b", filter: '["amenity"~"^(fuel|parking|rest_area)$"]' },
+        oficinas: { label: "Oficinas", sigla: "OF", color: "#a855f7", filter: '["shop"~"^(car_repair|tyres)$"]' },
+        policia: { label: "PRF / Polícia", sigla: "PO", color: "#2563eb", filter: '["amenity"="police"]' },
+        hospital: { label: "Hospitais", sigla: "HO", color: "#dc2626", filter: '["amenity"~"^(hospital|clinic)$"]' },
+        pedagio: { label: "Pedágios", sigla: "PE", color: "#059669", filter: '["barrier"="toll_booth"]' },
+      };
+      const POI_ENDPOINTS = [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+      ];
+
+      function poiClassify(tags) {
+        if (!tags) return null;
+        if (tags.barrier === "toll_booth") return "pedagio";
+        if (tags.amenity === "police") return "policia";
+        if (tags.amenity === "hospital" || tags.amenity === "clinic") return "hospital";
+        if (tags.shop === "car_repair" || tags.shop === "tyres") return "oficinas";
+        if (["fuel", "parking", "rest_area"].includes(tags.amenity)) return "apoio";
+        return null;
+      }
+
+      function poiStatus(msg) {
+        const el = document.getElementById("poi-status");
+        if (el) el.textContent = msg;
+      }
+
+      function renderPoiMarkers() {
+        poiMarkers.forEach((m) => m.remove());
+        poiMarkers = [];
+        if (!map3D || typeof maplibregl === "undefined") return;
+        poiCache
+          .filter((p) => state.poiLayers && state.poiLayers[p.cat])
+          .slice(0, 300)
+          .forEach((p) => {
+            const c = POI_CATEGORIES[p.cat];
+            const pin = document.createElement("div");
+            pin.className = "poi-pin";
+            pin.style.background = c.color;
+            pin.textContent = c.sigla;
+            pin.title = p.name;
+            const popup = new maplibregl.Popup({ offset: 16 }).setHTML(
+              `<div style="color:#0b1324;font-size:12px;line-height:1.45;"><strong>${esc(p.name)}</strong><br/>${esc(c.label)} • fonte OpenStreetMap${p.detail ? `<br/>${esc(p.detail)}` : ""}</div>`,
+            );
+            poiMarkers.push(
+              new maplibregl.Marker({ element: pin }).setLngLat([p.lon, p.lat]).setPopup(popup).addTo(map3D),
+            );
+          });
+      }
+
+      async function fetchPois() {
+        const active = Object.keys(POI_CATEGORIES).filter((k) => state.poiLayers && state.poiLayers[k]);
+        if (!map3D || !active.length) { poiCache = []; renderPoiMarkers(); return; }
+        const center = map3D.getCenter();
+        const zoom = map3D.getZoom();
+        const radius = zoom <= 5 ? 250000 : zoom <= 6 ? 120000 : zoom <= 7 ? 60000 : zoom <= 8 ? 35000 : zoom <= 9 ? 20000 : 12000;
+        const parts = active.map((k) => {
+          const f = POI_CATEGORIES[k].filter;
+          return `node${f}(around:${radius},${center.lat.toFixed(5)},${center.lng.toFixed(5)});way${f}(around:${radius},${center.lat.toFixed(5)},${center.lng.toFixed(5)});`;
+        }).join("");
+        const query = `[out:json][timeout:30];(${parts});out center qt 300;`;
+        const seq = ++poiFetchSeq;
+        poiStatus("Buscando pontos reais no OpenStreetMap…");
+        for (const endpoint of POI_ENDPOINTS) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 35000);
+            const resp = await fetch(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: "data=" + encodeURIComponent(query),
+              signal: ctrl.signal,
+            });
+            clearTimeout(timer);
+            if (!resp.ok) continue;
+            const data = await resp.json();
+            if (seq !== poiFetchSeq) return;
+            poiCache = (data.elements || []).map((e) => {
+              const cat = poiClassify(e.tags);
+              const lat = e.lat ?? e.center?.lat;
+              const lon = e.lon ?? e.center?.lon;
+              if (!cat || typeof lat !== "number" || typeof lon !== "number") return null;
+              const t = e.tags || {};
+              return {
+                cat, lat, lon,
+                name: t.name || t.operator || t.brand || POI_CATEGORIES[cat].label,
+                detail: [t.operator, t.brand, t["addr:street"], t.phone || t["contact:phone"]].filter(Boolean).join(" • "),
+              };
+            }).filter(Boolean);
+            renderPoiMarkers();
+            const counts = active.map((k) => `${POI_CATEGORIES[k].label}: ${poiCache.filter((p) => p.cat === k).length}`).join(" • ");
+            poiStatus(`${counts} (raio ${Math.round(radius / 1000)} km do centro do mapa, até 300 pontos). Fonte: OpenStreetMap, dados da comunidade — podem estar incompletos.`);
+            return;
+          } catch { /* tenta o próximo endpoint */ }
+        }
+        if (seq === poiFetchSeq) poiStatus("OpenStreetMap/Overpass ocupado agora — pontos não carregaram. Aproxime o mapa ou tente de novo em instantes.");
+      }
+
+      function togglePoiLayer(key) {
+        if (!POI_CATEGORIES[key]) return;
+        state.poiLayers = state.poiLayers || {};
+        state.poiLayers[key] = !state.poiLayers[key];
+        saveState();
+        const btn = document.getElementById("poi-btn-" + key);
+        if (btn) btn.classList.toggle("active-tool", !!state.poiLayers[key]);
+        fetchPois();
+      }
+
       function buildRasterStyle(layerKey) {
         const cfg = MAP_TILES[layerKey] || MAP_TILES.satellite;
-        return {
-          version: 8,
-          sources: {
-            "base-raster": {
-              type: "raster",
-              tiles: [cfg.url],
-              tileSize: 256,
-              maxzoom: cfg.maxzoom || 18,
-              attribution: cfg.attr,
-            },
+        const sources = {
+          "base-raster": {
+            type: "raster",
+            tiles: [cfg.url],
+            tileSize: 256,
+            maxzoom: cfg.maxzoom || 18,
+            attribution: cfg.attr,
           },
-          layers: [
-            {
-              id: "base-raster-layer",
-              type: "raster",
-              source: "base-raster",
-            },
-          ],
         };
+        const layers = [
+          {
+            id: "base-raster-layer",
+            type: "raster",
+            source: "base-raster",
+            paint: cfg.paint || {},
+          },
+        ];
+        (cfg.overlays || []).forEach((url, i) => {
+          sources[`overlay-raster-${i}`] = {
+            type: "raster",
+            tiles: [url],
+            tileSize: 256,
+            maxzoom: cfg.maxzoom || 18,
+          };
+          layers.push({
+            id: `overlay-raster-layer-${i}`,
+            type: "raster",
+            source: `overlay-raster-${i}`,
+          });
+        });
+        return { version: 8, sources, layers };
       }
 
       function getVehicleLiveCoords(f) {
@@ -1924,9 +2086,11 @@
         if (typeof maplibregl === "undefined") {
           if (typeof L !== "undefined") {
             const lm = L.map("map", { maxZoom: 17 }).setView([-18.5, -45.5], 5);
-            L.tileLayer(MAP_TILES[state.mapLayerKey || "satellite"].url, {
-              maxZoom: 17,
-            }).addTo(lm);
+            const tileCfg = MAP_TILES[state.mapLayerKey || "satellite"];
+            L.tileLayer(tileCfg.url, { maxZoom: 17 }).addTo(lm);
+            (tileCfg.overlays || []).forEach((url) =>
+              L.tileLayer(url, { maxZoom: 17 }).addTo(lm),
+            );
             state.fleet.forEach((f) => {
               const c = getVehicleLiveCoords(f);
               L.marker([c[1], c[0]])
@@ -1961,6 +2125,11 @@
         map3D.on("load", () => {
           addFleetOverlays3D();
           startLiveTrackingLoop();
+          fetchPois();
+        });
+        map3D.on("moveend", () => {
+          clearTimeout(poiMoveTimer);
+          poiMoveTimer = setTimeout(fetchPois, 900);
         });
         map3D.on("error", () => {}); // tile pontual falhar não derruba o mapa
       }
@@ -1990,7 +2159,7 @@
         if (map3D) {
           map3D.setStyle(buildRasterStyle(layerKey));
           if (map3D.getZoom() > 17) map3D.setZoom(17);
-          map3D.once("style.load", () => addFleetOverlays3D());
+          map3D.once("style.load", () => { addFleetOverlays3D(); renderPoiMarkers(); });
         }
         document.querySelectorAll(".map-toolbar .secondary").forEach((btn) => {
           btn.classList.toggle(
