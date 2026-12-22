@@ -1613,6 +1613,14 @@
           title: "10. Copiloto IA & WhatsApp",
           sub: "Resumo contextual (frota, veículo ou cotação) e disparo em 1 clique",
         },
+        {
+          id: 14,
+          num: "14",
+          group: "Planos & Confiança",
+          label: "Planos & Ativação",
+          title: "14. Planos & Ativação — PrimeTrack 360",
+          sub: "Essencial, Profissional e Enterprise: o que cada plano entrega, limites honestos e como ativar com a Soluções Digitais Dev1",
+        },
       ];
 
       function renderNav() {
@@ -1623,6 +1631,7 @@
           { name: "Operação & Frota", ids: [1, 2, 3] },
           { name: "Financeiro & Fiscal", ids: [4, 5, 7, 11] },
           { name: "Segurança, Compliance & IA", ids: [6, 8, 9, 12, 13, 10] },
+          { name: "Planos & Confiança", ids: [14] },
         ];
 
         nav.innerHTML = groups
@@ -1701,9 +1710,91 @@
             return renderPreDeparture(el);
           case 13:
             return renderRealGps(el);
+          case 14:
+            return renderPlans(el);
           default:
             return renderTower(el);
         }
+      }
+
+
+      function planInterest(plan){
+        const msg=encodeURIComponent("Olá! Quero ativar o PrimeTrack 360 no plano "+plan+". Podem me passar os próximos passos?");
+        window.location.href="mailto:solucoesdigitaisdev1@gmail.com?subject="+encodeURIComponent("PrimeTrack 360 — plano "+plan)+"&body="+msg;
+      }
+      function renderPlans(el){
+        const plans=[
+          {name:"Essencial",price:"R$ 297",per:"por mês • para começar organizado",forWho:"Transportadora pequena (até 10 veículos) que hoje vive de planilha e WhatsApp e quer enxergar a operação.",cta:"Quero o Essencial",ghost:true,feats:[
+            "Torre de Controle com mapa completo: ruas, satélite, escuro tático e relevo",
+            "Pontos reais no mapa: apoio, oficinas, PRF/polícia, hospitais e pedágios",
+            "Radar Zero Caminhão Vazio — carga de retorno para reduzir km vazio",
+            "Fechamento & DRE da viagem: custo/km, margem e frete mínimo",
+            "Roteirizador & Diesel S10 + Piso Mínimo ANTT",
+            "Estoque & Giro (WMS) com alerta de ruptura",
+            "Tour guiado + assistente de ajuda dentro do sistema",
+            "Backup dos dados (exportar/importar) e relatório em PDF",
+            "1 usuário da central",
+          ],no:["GPS real do motorista e alertas ao vivo","Checklist documental pré-saída","Suporte prioritário"]},
+          {name:"Profissional",price:"R$ 597",per:"por mês • o mais escolhido",forWho:"Transportadora em crescimento (até 40 veículos) que precisa de controle real da estrada, não só da tela.",badge:"★ MAIS ESCOLHIDO",feats:[
+            "Tudo do Essencial, sem tirar nada",
+            "GPS real do motorista no celular (com permissão dele)",
+            "Alertas reais: excesso de velocidade, cerca eletrônica e desvio de rota",
+            "Checklist Documental Pré-Saída: CT-e, MDF-e, CIOT, RNTRC, seguros e CNH",
+            "Jornada do motorista — Lei 13.103 (5h30, pausas e descanso)",
+            "Manutenção & documentação por placa, com vencimentos",
+            "Fiscal & Reforma Tributária: simulação CBS/IBS 2027",
+            "Copiloto com resumo pronto para WhatsApp do cliente",
+            "Até 5 usuários (central + motoristas)",
+            "Suporte em horário comercial, resposta no mesmo dia útil",
+          ],no:["Implantação assistida e treinamento da equipe","Relatórios executivos personalizados"]},
+          {name:"Enterprise",price:"R$ 1.197",per:"por mês • operação completa",forWho:"Transportadora estruturada (frota maior ou várias filiais) que quer a torre como centro da operação.",cta:"Falar com especialista",feats:[
+            "Tudo do Profissional, sem tirar nada",
+            "Usuários ilimitados e perfis por função (central, motorista, financeiro)",
+            "Implantação assistida: cadastro da frota e treinamento da equipe",
+            "Central de Alertas SLA & Auditoria + cercas eletrônicas e ETA dinâmico",
+            "Relatórios executivos e exportação CSV para o financeiro",
+            "Prioridade nas novas funções e no roadmap do produto",
+            "Suporte prioritário com canal direto",
+            "Revisão trimestral da operação com a Soluções Digitais Dev1",
+          ],no:[]},
+        ];
+        const card=p=>`<article class="plan-card ${p.badge?"featured":""}">${p.badge?`<div class="plan-badge">${p.badge}</div>`:""}
+          <div class="plan-name">${p.name}</div><div class="plan-for">${p.forWho}</div>
+          <div class="plan-price">${p.price}<small>/mês</small></div><div class="plan-per">${p.per}</div>
+          <ul class="plan-feats">${p.feats.map(f=>`<li>${f}</li>`).join("")}${(p.no||[]).map(f=>`<li class="no">${f}</li>`).join("")}</ul>
+          <button class="plan-cta ${p.ghost?"ghost":""}" onclick="planInterest('${p.name}')">${p.cta||"Quero o "+p.name} →</button></article>`;
+        el.innerHTML=`
+        <div class="disclaimer"><strong>Preço claro, sem letra miúda.</strong> Você escolhe o plano pelo tamanho da sua operação. A ativação é feita com a Soluções Digitais Dev1 — clique no plano e fale com a gente. Sem taxa escondida nesta página.</div>
+        <div class="plan-grid">${plans.map(card).join("")}</div>
+        <div class="card"><h3>Comparativo rápido</h3><div style="overflow:auto"><table class="compare">
+          <tr><th>Recurso</th><th>Essencial<br>R$ 297</th><th>Profissional<br>R$ 597</th><th>Enterprise<br>R$ 1.197</th></tr>
+          ${[["Mapa completo + pontos reais (apoio, PRF, hospital, pedágio)","✓","✓","✓"],
+             ["DRE da viagem, diesel, ANTT e carga de retorno","✓","✓","✓"],
+             ["GPS real do motorista + alertas de velocidade/cerca/desvio","—","✓","✓"],
+             ["Checklist pré-saída, jornada Lei 13.103 e manutenção","—","✓","✓"],
+             ["Fiscal CBS/IBS e copiloto WhatsApp","—","✓","✓"],
+             ["Usuários","1","Até 5","Ilimitados"],
+             ["Implantação assistida + treinamento","—","—","✓"],
+             ["Suporte","E-mail","Horário comercial","Prioritário"]]
+             .map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("")}
+        </table></div></div>
+        <div class="trust-grid">
+          <div class="kpi-card"><div class="kpi-val" style="font-size:1.15rem">🛡 Segurança em camadas</div><div class="kpi-hint">Proteção contra injeção de código, validação de dados, limites de importação e cabeçalhos de segurança — o mesmo padrão aplicado nos nossos outros sistemas.</div></div>
+          <div class="kpi-card"><div class="kpi-val" style="font-size:1.15rem">🤖 IA que ajuda de verdade</div><div class="kpi-hint">Tour guiado na primeira entrada e assistente dentro do sistema que conhece todos os módulos e leva você até a tela certa.</div></div>
+          <div class="kpi-card"><div class="kpi-val" style="font-size:1.15rem">📍 Dado real, não desenho</div><div class="kpi-hint">Mapa e pontos vêm de fontes reais (OpenStreetMap). O GPS do motorista é o do aparelho dele, com permissão.</div></div>
+          <div class="kpi-card"><div class="kpi-val" style="font-size:1.15rem">🤝 Sem promessa falsa</div><div class="kpi-hint">O que ainda não está conectado está escrito abaixo, em letras claras — antes de você pagar qualquer coisa.</div></div>
+        </div>
+        <div class="card"><h3>Limites honestos (leia antes de ativar)</h3>
+          <ul class="plan-feats">
+            <li>Hoje o PrimeTrack 360 está em <strong>protótipo demonstrativo avançado</strong>: os módulos funcionam e você pode testar tudo nesta página.</li>
+            <li><strong>Login e banco de dados (Appwrite)</strong> estão prontos para conectar, mas ainda não estão ligados — por isso os dados ficam neste navegador e o GPS do motorista ainda não chega à central em tempo real.</li>
+            <li>A frota exibida no mapa da torre é <strong>simulada</strong>; o GPS real é o do módulo 13, no aparelho do motorista.</li>
+            <li>Cálculos fiscais (CBS/IBS), piso ANTT, diesel e jornada são <strong>estimativas para decisão</strong> — valide com seu contador e com a tabela oficial vigente.</li>
+            <li>Pontos do mapa (oficinas, PRF, hospitais, pedágios) são dados da comunidade OpenStreetMap: reais, mas podem estar incompletos — não são lista oficial.</li>
+            <li>Não emitimos CT-e/MDF-e/CIOT e não substituímos rastreador homologado nem seguradora.</li>
+          </ul>
+          <p class="muted">Ativação: escolha o plano acima e fale com a Soluções Digitais Dev1. A cobrança e a liberação do acesso são combinadas diretamente com você — nenhum pagamento é feito nesta página.</p>
+        </div>`;
       }
 
       function renderTower(el) {
@@ -5267,6 +5358,28 @@
 .pt360-form input{flex:1;min-width:0;background:#000;color:#fff;border:1px solid #9ca3af88;border-radius:12px;padding:11px}
 .pt360-form button{border:0;border-radius:12px;padding:0 16px;font-weight:800;color:#fff;background:linear-gradient(90deg,#06b6d4,#ec4899);cursor:pointer}
 #pt360-tour{position:fixed;inset:0;z-index:10000;display:none;background:rgba(0,0,0,.68);align-items:flex-end;justify-content:center;padding:22px;font-family:Inter,system-ui,sans-serif}
+
+.plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch;margin:18px 0}
+@media(max-width:1100px){.plan-grid{grid-template-columns:1fr}}
+.plan-card{position:relative;border-radius:22px;padding:26px 24px;background:var(--gloss,linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.02))),linear-gradient(155deg,#3a3a44,#141418 55%,#050506);border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 44px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25);display:flex;flex-direction:column}
+.plan-card.featured{border:2px solid transparent;background:linear-gradient(#17171d,#0a0a0e) padding-box,linear-gradient(120deg,#00e5ff,#7c4dff,#ff2ea6,#ff9100) border-box;transform:translateY(-6px);box-shadow:0 24px 60px rgba(124,77,255,.45)}
+.plan-badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#00b0ff,#7c4dff,#ff2ea6);color:#fff;font-weight:900;font-size:.78rem;letter-spacing:.6px;padding:7px 16px;border-radius:999px;white-space:nowrap;box-shadow:0 8px 22px rgba(255,46,166,.45)}
+.plan-name{font-size:1.35rem;font-weight:900;color:#fff;margin:6px 0 2px}
+.plan-for{color:#cbd5e1;font-size:.92rem;line-height:1.45;min-height:44px}
+.plan-price{font-size:2.6rem;font-weight:950;color:#fff;margin:14px 0 0;line-height:1}
+.plan-price small{font-size:1rem;color:#cbd5e1;font-weight:700}
+.plan-per{color:#94a3b8;font-size:.85rem;margin:6px 0 16px}
+.plan-feats{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:9px;color:#e5e7eb;font-size:.94rem;line-height:1.4}
+.plan-feats li::before{content:"✓ ";color:#22ff9a;font-weight:900}
+.plan-feats li.no{color:#8b93a7}.plan-feats li.no::before{content:"— ";color:#64748b}
+.plan-cta{margin-top:auto;text-align:center;font-weight:900;border-radius:14px;padding:14px;background:linear-gradient(90deg,#00b0ff,#7c4dff,#ff2ea6);color:#fff;border:1px solid rgba(255,255,255,.5);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.plan-cta:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(124,77,255,.55)}
+.plan-cta.ghost{background:linear-gradient(180deg,#e5e7eb,#9ca3af);color:#111}
+.trust-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:16px 0}
+.compare{width:100%;border-collapse:collapse;font-size:.92rem}
+.compare th,.compare td{padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.12);text-align:left;color:#e5e7eb}
+.compare th{color:#fff}
+
 #pt360-tour.open{display:flex}
 .pt360-card{width:min(560px,94vw);background:linear-gradient(160deg,#343943,#09090b);color:#fff;border:1px solid #d1d5db77;border-radius:22px;padding:22px;box-shadow:0 30px 80px #000}
 .pt360-card h2{margin:4px 0 8px}.pt360-card p{color:#e5e7eb;line-height:1.55}
@@ -5309,6 +5422,7 @@ const KB=[
 {id:11,k:"dre fechamento lucro margem frete minimo equilibrio viagem custo aprovar recusar",t:"Módulo 11 — Fechamento & DRE da Viagem: informe frete, km carregado/vazio, diesel, pedágio, motorista, manutenção, pneus, seguro, imposto e estadia. Ele mostra custo/km, margem, frete mínimo de equilíbrio e veredito APROVAR, REVISAR ou RECUSAR."},
 {id:1,k:"alerta sla auditoria geocerca cerca eta fase",t:"Abaixo dos módulos ficam Fase 2 (Alertas SLA & Auditoria) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico), para testar alertas, exportar CSV e simular entrada em zona de risco."},
 {id:1,k:"backup exportar importar json pdf imprimir resetar salvar dados",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Hoje os dados ficam neste navegador; login/Appwrite ainda não estão conectados."},
+{id:14,k:"plano preco valor mensalidade essencial profissional enterprise ativar assinatura custo quanto",t:"Planos PrimeTrack 360: Essencial R$ 297/mês (mapa completo, DRE, diesel, ANTT, carga de retorno, estoque), Profissional R$ 597/mês (tudo do Essencial + GPS real do motorista, alertas, checklist pré-saída, jornada, manutenção e fiscal CBS/IBS) e Enterprise R$ 1.197/mês (tudo + usuários ilimitados, implantação assistida, treinamento e suporte prioritário). A ativação é com a Soluções Digitais Dev1 pelo botão do plano — nenhum pagamento nesta página. Limite honesto: login/banco Appwrite ainda não conectados."},
 {id:1,k:"comecar inicio perdido ajuda tour onde clicar primeiro",t:"Comece pelo tour guiado. Depois: 1) veja a frota no mapa, 2) calcule a viagem no DRE (módulo 11), 3) confira piso ANTT e jornada antes de aceitar o frete."}
 ];
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -5317,7 +5431,7 @@ function add(text,who,id){const d=document.createElement("div");d.className="pt3
 function answer(q){add(q,"user");const n=norm(q);let best=null,score=0;KB.forEach(x=>{let sc=0;x.k.split(" ").forEach(w=>{if(n.includes(norm(w)))sc++});if(sc>score){score=sc;best=x}});setTimeout(()=>{if(best&&score)add(best.t,"bot",best.id);else add("Posso ajudar com mapa, carga de retorno, estoque, fiscal, diesel, ANTT, DRE/lucro, segurança, manutenção, jornada e WhatsApp. Toque em um atalho ou pergunte, por exemplo: “como calculo o frete mínimo?”","bot")},250)}
 document.getElementById("pt360-fab").onclick=()=>{panel.classList.toggle("open");if(panel.classList.contains("open")&&!msgs.children.length)add("Olá! Eu sou o assistente do PrimeTrack 360. Não se perca: pergunte qualquer coisa ou toque em um atalho. Também posso refazer o tour guiado.","bot")};
 document.getElementById("pt360-form").onsubmit=e=>{e.preventDefault();const i=document.getElementById("pt360-input");if(i.value.trim()){answer(i.value.trim());i.value=""}};
-const chips=[["▶ Refazer tour",null],["🏥 Hospital na rota","hospital clinica rota"],["🗺 Mapa e pontos","mapa pontos apoio prf pedagio"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🧾 Fiscal 2027","fiscal cbs ibs"]];
+const chips=[["▶ Refazer tour",null],["🏥 Hospital na rota","hospital clinica rota"],["🗺 Mapa e pontos","mapa pontos apoio prf pedagio"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🧾 Fiscal 2027","fiscal cbs ibs"],["💎 Planos e preços","plano preco ativar"]];
 const box=document.getElementById("pt360-chips");chips.forEach(([label,q])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>q?answer(q):(panel.classList.remove("open"),startTour(true));box.appendChild(b)});
 // Tour
 const steps=[
