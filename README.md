@@ -14,7 +14,7 @@
 
 O **PrimeTrack 360** é uma torre de controle para transportadoras e operações logísticas, criada para atacar as dores do dia a dia: frota sem visibilidade, retorno vazio, custo de diesel sem controle, risco de sinistro, piso de frete, manutenção vencida e jornada do motorista.
 
-Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo), os cálculos rodam no navegador e os dados ficam salvos localmente. Frota, telemetria e alertas são **simulados** — ainda não há rastreador/GPS real conectado (ver [Limites honestos](#limites-honestos)).
+Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo), os cálculos rodam no navegador e os dados ficam salvos localmente. A frota do mapa é **simulada**, mas o **Módulo 13 usa o GPS real do aparelho do motorista** (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — ainda sem envio à central (ver [Limites honestos](#limites-honestos)).
 
 ## Módulos
 
@@ -31,6 +31,7 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 | 9 | **Jornada Lei 13.103** | Controle de jornada e descanso do motorista |
 | 10 | **Copiloto WhatsApp** | Mensagens prontas para motorista/cliente com número sanitizado |
 | 11 | **Fechamento & DRE da Viagem** | Custo real por viagem (diesel, km vazio, pedágio, motorista, manutenção, pneus, seguro, imposto, estadia), margem, frete mínimo de equilíbrio, veredito aprovar/revisar/recusar, histórico salvo e exportação CSV |
+| 13 | **GPS Real do Motorista & Alertas** | Posição/velocidade reais deste aparelho via Geolocation (só com permissão, link direto `?driver=1`), cerca eletrônica definida no local, desvio da rota origem→destino, alertas na tela + vibração + notificação opcional, limites configuráveis e histórico salvo. Ainda **não envia à central** (Appwrite não conectado); tela precisa ficar aberta |
 | 12 | **Checklist Pré-Saída & Appwrite** | CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada; liberação só com 100%. Integração Appwrite pronta (empresa, endpoint, Project ID, banco e login) — conexão real depende de configurar o projeto/plataforma Web e entrar com usuário real |
 
 Além disso: **assistente IA local** (botão flutuante “IA Ajuda”, respostas programadas sobre todos os módulos, sem IA externa e sem enviar dados) com **tour guiado de 6 passos na primeira entrada** (reabrível pelo assistente), backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
@@ -64,7 +65,7 @@ Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar
 
 Transparência faz parte do produto. Nesta versão:
 
-- ⚠️ **Frota, telemetria, bloqueio, cerca eletrônica e alertas são simulados.** O mapa e as rotas são reais; a posição dos caminhões, não — ainda não há GPS/rastreador conectado.
+- ⚠️ **Frota/telemetria do mapa e bloqueio são simulados.** O Módulo 13 é real neste aparelho: GPS do celular do motorista (com permissão) + alertas de velocidade/cerca/desvio calculados e registrados **neste navegador**. A posição **não é enviada à central** até o Appwrite ser conectado, e o navegador pode pausar o GPS com a tela apagada — não substitui rastreador homologado.
 - ⚠️ **Pontos de interesse são dados abertos da comunidade OpenStreetMap** (apoio, oficinas, polícia/PRF, hospitais, pedágios): reais, mas podem estar incompletos ou desatualizados — não são lista oficial da PRF, de concessionárias nem de hospitais. A busca depende da API pública Overpass, que pode estar ocupada em alguns momentos.
 - ⚠️ **Sem login e sem multiusuário.** O Módulo 12 traz a integração Appwrite pronta (configuração + login), mas ela **não está conectada** até preencher endpoint/Project ID, cadastrar a plataforma Web no Appwrite e provar o login. Hoje não é um SaaS multi-cliente.
 - ⚠️ **Cálculos são estimativas de planejamento** (fiscal CBS/IBS, piso ANTT, diesel, jornada). Validar com contador e com a tabela oficial vigente antes de uso real.
@@ -73,8 +74,8 @@ Transparência faz parte do produto. Nesta versão:
 ## Roadmap
 
 1. **Appwrite conectado** — login, banco de dados e multiusuário (empresa, operador, motorista), com dados persistindo fora do navegador.
-2. **GPS ao vivo** — aplicativo do motorista enviando posição real para o Appwrite; o mapa passa a mostrar a frota de verdade, com histórico de trajeto.
-3. **Alertas reais** — cerca eletrônica, excesso de velocidade e manutenção vencida com notificação.
+2. **GPS ao vivo na central** — Módulo 13 já lê o GPS real do motorista; falta enviar a posição ao Appwrite para a torre mostrar a frota de verdade, com histórico de trajeto.
+3. **Alertas na central** — velocidade/cerca/desvio já alertam no aparelho do motorista; falta a central receber e notificar o operador.
 4. **Validação com transportadora piloto** — cálculos conferidos com contador e operação real antes de qualquer venda como sistema de produção.
 5. **Planos e checkout** — somente depois da validação acima.
 

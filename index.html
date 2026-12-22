@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#05070d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PrimeTrack Motorista" />
+    <link rel="manifest" href='data:application/manifest+json,{"name":"PrimeTrack 360 Motorista","short_name":"PrimeTrack","start_url":"./?module=13","display":"standalone","background_color":"%2305070d","theme_color":"%2305070d"}' />
     <title>PrimeTrack 360 — Control Tower</title>
     <link
       rel="stylesheet"
@@ -948,7 +953,7 @@
         <span class="badge" id="mode-badge">2027</span>
       </div>
       <nav id="nav"></nav>
-      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. GPS/telemetria simulados; Appwrite ainda não conectado.</div>
+      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. Frota do mapa é simulada; GPS real do motorista no módulo 13 (com permissão). Appwrite ainda não conectado.</div>
     </aside>
 
     <main>
@@ -1001,7 +1006,7 @@
 
       <section id="app-content"></section>
       <section id="pt360-extra" aria-label="Alertas, auditoria e geocercas"></section>
-      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota, telemetria, bloqueio, cerca eletrônica e alertas são simulados neste navegador (localStorage), sem rastreador real conectado. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
+      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota/telemetria do mapa e bloqueio são simulados. O módulo 13 usa o GPS real deste aparelho (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — sem enviar à central até o Appwrite ser conectado. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
     </main>
 
     <div class="demo-seal">Protótipo demonstrativo • Soluções Digitais Dev1</div>
@@ -1593,6 +1598,14 @@
           sub: "CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo e carga — liberação só com tudo conferido; integração Appwrite pronta para conectar",
         },
         {
+          id: 13,
+          num: "13",
+          group: "Segurança, Compliance & IA",
+          label: "GPS Real do Motorista & Alertas",
+          title: "13. GPS Real do Motorista & Alertas",
+          sub: "Posição real deste aparelho (com permissão): velocidade, cerca eletrônica e desvio de rota com alertas na tela",
+        },
+        {
           id: 10,
           num: "10",
           group: "Segurança, Compliance & IA",
@@ -1609,7 +1622,7 @@
         const groups = [
           { name: "Operação & Frota", ids: [1, 2, 3] },
           { name: "Financeiro & Fiscal", ids: [4, 5, 7, 11] },
-          { name: "Segurança, Compliance & IA", ids: [6, 8, 9, 12, 10] },
+          { name: "Segurança, Compliance & IA", ids: [6, 8, 9, 12, 13, 10] },
         ];
 
         nav.innerHTML = groups
@@ -1686,6 +1699,8 @@
             return renderTripDre(el);
           case 12:
             return renderPreDeparture(el);
+          case 13:
+            return renderRealGps(el);
           default:
             return renderTower(el);
         }
@@ -4111,6 +4126,148 @@
       }
 
 
+      // ===== Módulo 13 — GPS real do motorista (Geolocation API) =====
+      // Real neste aparelho, com permissão. NÃO envia à central: sem
+      // Appwrite conectado, posição/alertas ficam neste navegador.
+      const PT13_KEY="pt360_gps_v1";
+      let pt13Watch=null, pt13Wake=null, pt13Last=null, pt13Flags={}, pt13Cooldown={};
+      function pt13State(){try{return JSON.parse(localStorage.getItem(PT13_KEY))||{}}catch{return{}}}
+      function pt13Save(v){try{localStorage.setItem(PT13_KEY,JSON.stringify(v))}catch{}}
+      function pt13Cfg(){const v=pt13State();return{speedLimit:v.speedLimit||90,deviationKm:v.deviationKm||5,fenceRadiusM:v.fenceRadiusM||500,fenceLat:v.fenceLat??null,fenceLon:v.fenceLon??null,notify:!!v.notify}}
+      function pt13Alerts(){return pt13State().alerts||[]}
+      function pt13Rad(d){return d*Math.PI/180}
+      function pt13DistKm(a,b,c,d){const x=pt13Rad(c-a),y=pt13Rad(d-b);const h=Math.sin(x/2)**2+Math.cos(pt13Rad(a))*Math.cos(pt13Rad(c))*Math.sin(y/2)**2;return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))}
+      function pt13RouteDevKm(lat,lon){const t=state.sharedTrip;const A=[t.originLat,t.originLon],B=[t.destLat,t.destLon];
+        const kx=111.32*Math.cos(pt13Rad((A[0]+B[0])/2)),ky=110.57;
+        const px=(lon-A[1])*kx,py=(lat-A[0])*ky,bx=(B[1]-A[1])*kx,by=(B[0]-A[0])*ky;
+        const tt=Math.max(0,Math.min(1,(px*bx+py*by)/((bx*bx+by*by)||1)));
+        return Math.hypot(px-bx*tt,py-by*tt)}
+      function pt13Fire(type,title,detail){
+        const now=Date.now(); if(pt13Cooldown[type]&&now-pt13Cooldown[type]<60000)return; pt13Cooldown[type]=now;
+        const v=pt13State(); v.alerts=[{at:new Date().toISOString(),type,title,detail},...(v.alerts||[])].slice(0,50); pt13Save(v);
+        toast("🚨 "+title+" — "+detail); if(navigator.vibrate)navigator.vibrate([200,100,200]);
+        if(pt13Cfg().notify&&"Notification"in window&&Notification.permission==="granted"){try{new Notification("PrimeTrack 360 — "+title,{body:detail})}catch{}}
+        logAudit("Alerta GPS real: "+title+" ("+detail+")","GPS Motorista");
+        const box=document.getElementById("pt13-alerts"); if(box)box.innerHTML=pt13AlertsHtml();
+      }
+      function pt13AlertsHtml(){const a=pt13Alerts();if(!a.length)return '<p class="muted">Nenhum alerta real registrado ainda. Alertas aparecem aqui quando velocidade, cerca ou desvio passarem do limite configurado.</p>';
+        return a.map(x=>`<div style="padding:10px 12px;border:1px solid #ffffff22;border-left:4px solid #ef4444;border-radius:12px;margin:8px 0"><strong>${esc(x.title)}</strong> <span class="muted">${esc(new Date(x.at).toLocaleString("pt-BR"))}</span><br><span class="muted">${esc(x.detail)}</span></div>`).join("")}
+      function pt13Evaluate(fix){
+        const cfg=pt13Cfg();
+        if(fix.speedKmh!=null){const over=fix.speedKmh>cfg.speedLimit;
+          if(over&&!pt13Flags.speed)pt13Fire("speed","Excesso de velocidade",`${fix.speedKmh.toFixed(0)} km/h (limite ${cfg.speedLimit} km/h)`);
+          pt13Flags.speed=over;}
+        if(cfg.fenceLat!=null){const dM=pt13DistKm(fix.lat,fix.lon,cfg.fenceLat,cfg.fenceLon)*1000;fix.fenceM=dM;
+          const inside=dM<=cfg.fenceRadiusM;
+          if(pt13Flags.inside!=null&&inside!==pt13Flags.inside)
+            pt13Fire("fence",inside?"Entrou na cerca eletrônica":"Saiu da cerca eletrônica",`${dM.toFixed(0)} m do centro (raio ${cfg.fenceRadiusM} m)`);
+          pt13Flags.inside=inside;}
+        const dev=pt13RouteDevKm(fix.lat,fix.lon);fix.devKm=dev;
+        const out=dev>cfg.deviationKm;
+        if(out&&!pt13Flags.dev)pt13Fire("dev","Desvio de rota",`${dev.toFixed(1).replace(".",",")} km da linha ${state.sharedTrip.originName} → ${state.sharedTrip.destName} (limite ${cfg.deviationKm} km)`);
+        pt13Flags.dev=out;
+        if(fix.accuracy>100&&!pt13Flags.acc)pt13Fire("acc","GPS impreciso",`Precisão de ±${fix.accuracy.toFixed(0)} m — alertas podem oscilar`);
+        pt13Flags.acc=fix.accuracy>100;
+      }
+      function pt13Paint(fix){
+        const set=(id,val)=>{const e=document.getElementById(id);if(e)e.textContent=val};
+        set("pt13-status","🟢 GPS real ativo neste aparelho");
+        set("pt13-coords",fix.lat.toFixed(6)+", "+fix.lon.toFixed(6));
+        set("pt13-speed",fix.speedKmh==null?"— (aparelho não informou)":fix.speedKmh.toFixed(0)+" km/h");
+        set("pt13-acc","±"+fix.accuracy.toFixed(0)+" m");
+        set("pt13-heading",fix.heading==null?"—":fix.heading.toFixed(0)+"°");
+        set("pt13-dev",fix.devKm==null?"—":fix.devKm.toFixed(1).replace(".",",")+" km da rota");
+        set("pt13-fence",fix.fenceM==null?"Cerca não definida":(fix.fenceM<=pt13Cfg().fenceRadiusM?"Dentro":"Fora")+" • "+fix.fenceM.toFixed(0)+" m do centro");
+        set("pt13-time",new Date(fix.at).toLocaleTimeString("pt-BR"));
+        const link=document.getElementById("pt13-maplink");
+        if(link){link.href=`https://www.openstreetmap.org/?mlat=${fix.lat}&mlon=${fix.lon}#map=15/${fix.lat}/${fix.lon}`;link.style.display="inline-block"}
+      }
+      async function pt13Start(){
+        const st=document.getElementById("pt13-status");
+        if(!("geolocation"in navigator)){if(st)st.textContent="🔴 Este navegador não tem GPS (Geolocation).";return}
+        if(!window.isSecureContext){if(st)st.textContent="🔴 GPS exige HTTPS (ou localhost). Abra pelo link oficial do site.";return}
+        if(st)st.textContent="⏳ Pedindo permissão de localização… toque em Permitir.";
+        try{pt13Wake=await navigator.wakeLock?.request("screen")}catch{}
+        pt13Watch=navigator.geolocation.watchPosition(pos=>{
+          const c=pos.coords;let speedKmh=(c.speed!=null&&c.speed>=0)?c.speed*3.6:null;
+          if(speedKmh==null&&pt13Last){const dt=(pos.timestamp-pt13Last.at)/1000;
+            if(dt>=3){const km=pt13DistKm(pt13Last.lat,pt13Last.lon,c.latitude,c.longitude);
+              if(km*1000>c.accuracy){const calc=km/(dt/3600);if(calc<=220)speedKmh=calc}}}
+          const fix={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy||999,speedKmh,heading:c.heading,at:pos.timestamp};
+          pt13Last=fix;pt13Evaluate(fix);pt13Paint(fix);
+          const v=pt13State();v.lastFix={lat:fix.lat,lon:fix.lon,at:fix.at};pt13Save(v);
+        },err=>{
+          const msg=err.code===1?"🔴 Permissão negada. Libere a localização do site nas configurações do navegador e tente de novo.":
+            err.code===2?"🟠 GPS indisponível agora (sinal fraco). Vá para área aberta e tente de novo.":
+            "🟠 Tempo esgotado buscando GPS. Tentando de novo automaticamente…";
+          const e=document.getElementById("pt13-status");if(e)e.textContent=msg;
+          if(err.code===1)pt13Stop(false);
+        },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+        const b=document.getElementById("pt13-toggle");if(b)b.textContent="⏹ Parar GPS";
+      }
+      function pt13Stop(announce=true){
+        if(pt13Watch!=null)navigator.geolocation.clearWatch(pt13Watch);pt13Watch=null;pt13Flags={};
+        try{pt13Wake?.release()}catch{} pt13Wake=null;
+        const st=document.getElementById("pt13-status");if(st&&announce)st.textContent="⚪ GPS parado. Toque em Ativar para compartilhar a posição real deste aparelho.";
+        const b=document.getElementById("pt13-toggle");if(b)b.textContent="📍 Ativar GPS real";
+      }
+      function pt13Toggle(){pt13Watch==null?pt13Start():pt13Stop()}
+      function pt13SaveCfg(){
+        const v=pt13State();
+        v.speedLimit=Math.max(10,positiveNum(document.getElementById("pt13-limit").value,90));
+        v.deviationKm=Math.max(0.5,positiveNum(document.getElementById("pt13-devlimit").value,5));
+        v.fenceRadiusM=Math.max(50,positiveNum(document.getElementById("pt13-fenceradius").value,500));
+        pt13Save(v);toast("Limites de alerta salvos neste aparelho.");renderView();
+      }
+      function pt13SetFenceHere(){
+        if(!pt13Last){toast("Ative o GPS primeiro para usar sua posição como centro da cerca.");return}
+        const v=pt13State();v.fenceLat=pt13Last.lat;v.fenceLon=pt13Last.lon;pt13Save(v);pt13Flags.inside=true;
+        toast("Cerca definida na sua posição atual.");renderView();
+      }
+      async function pt13Notify(){
+        if(!("Notification"in window)){toast("Este navegador não suporta notificações.");return}
+        const perm=await Notification.requestPermission();const v=pt13State();v.notify=perm==="granted";pt13Save(v);
+        toast(perm==="granted"?"Notificações de alerta ativadas neste aparelho.":"Notificação não autorizada — alertas seguem na tela e com vibração.");
+        renderView();
+      }
+      function pt13ClearAlerts(){const v=pt13State();v.alerts=[];pt13Save(v);renderView()}
+      function renderRealGps(el){
+        const cfg=pt13Cfg();const t=state.sharedTrip;const active=pt13Watch!=null;
+        el.innerHTML=`
+        <div class="disclaimer"><strong>GPS real, com a sua permissão.</strong> Este módulo usa a localização real <em>deste aparelho</em> (celular do motorista) para velocidade, cerca eletrônica e desvio da rota ${esc(t.originName)} → ${esc(t.destName)}. <strong>Limite honesto:</strong> a posição ainda <strong>não é enviada à central</strong> — sem Appwrite conectado, alertas ficam neste navegador. Mantenha esta tela aberta durante a viagem; com a tela apagada o navegador pode pausar o GPS. Link direto do motorista: <b>?driver=1</b></div>
+        <div class="card"><h3 style="margin-top:0">📍 Posição real do motorista</h3>
+          <p id="pt13-status" style="font-weight:700">${active?"🟢 GPS real ativo neste aparelho":"⚪ GPS parado. Toque em Ativar para compartilhar a posição real deste aparelho."}</p>
+          <div class="grid g-4">
+            <div class="kpi-card"><div class="muted">Coordenadas</div><div class="kpi-val" id="pt13-coords" style="font-size:1rem">—</div><div class="kpi-hint">Última leitura <span id="pt13-time">—</span></div></div>
+            <div class="kpi-card"><div class="muted">Velocidade real</div><div class="kpi-val" id="pt13-speed">—</div><div class="kpi-hint">Limite configurado: ${cfg.speedLimit} km/h</div></div>
+            <div class="kpi-card"><div class="muted">Precisão do GPS</div><div class="kpi-val" id="pt13-acc">—</div><div class="kpi-hint">Direção: <span id="pt13-heading">—</span></div></div>
+            <div class="kpi-card"><div class="muted">Desvio da rota</div><div class="kpi-val" id="pt13-dev" style="font-size:1.1rem">—</div><div class="kpi-hint">Alerta acima de ${cfg.deviationKm} km da linha da rota</div></div>
+          </div>
+          <p class="muted">Cerca eletrônica: <strong id="pt13-fence">${cfg.fenceLat==null?"não definida — ative o GPS e toque em “Definir cerca aqui”":"centro definido • raio "+cfg.fenceRadiusM+" m"}</strong></p>
+          <div class="row">
+            <button class="action" id="pt13-toggle" onclick="pt13Toggle()">${active?"⏹ Parar GPS":"📍 Ativar GPS real"}</button>
+            <button class="secondary" onclick="pt13SetFenceHere()">⭕ Definir cerca aqui</button>
+            <button class="secondary" onclick="pt13Notify()">${cfg.notify?"🔔 Notificações ativas":"🔔 Ativar notificações"}</button>
+            <a id="pt13-maplink" class="secondary" style="display:none;padding:10px 14px;border-radius:12px;text-decoration:none" target="_blank" rel="noopener">Ver minha posição no mapa ↗</a>
+          </div>
+        </div>
+        <div class="card"><h3 style="margin-top:0">⚙️ Limites dos alertas reais</h3>
+          <div class="form-grid">
+            <label>Velocidade máxima (km/h) <input id="pt13-limit" type="number" min="10" max="160" value="${cfg.speedLimit}"></label>
+            <label>Desvio máximo da rota (km) <input id="pt13-devlimit" type="number" min="0.5" step="0.5" value="${cfg.deviationKm}"></label>
+            <label>Raio da cerca (m) <input id="pt13-fenceradius" type="number" min="50" step="50" value="${cfg.fenceRadiusM}"></label>
+            <button class="action" onclick="pt13SaveCfg()">Salvar limites</button>
+          </div>
+          <p class="muted">Desvio é medido da linha reta origem→destino (referência operacional, não é o traçado exato da rodovia). Ajuste o limite para a sua operação.</p>
+        </div>
+        <div class="card"><h3 style="margin-top:0">🚨 Alertas reais registrados</h3>
+          <div id="pt13-alerts">${pt13AlertsHtml()}</div>
+          <div class="row" style="margin-top:12px"><button class="secondary" onclick="pt13ClearAlerts()">Limpar alertas</button></div>
+        </div>`;
+        if(pt13Last)pt13Paint(pt13Last);
+      }
+
+
       function renderTripDre(el){
         if(!state.tripDre) state.tripDre=deepClone(DEFAULT_STATE.tripDre);
         if(!Array.isArray(state.tripClosures)) state.tripClosures=[];
@@ -4242,7 +4399,7 @@
         toast("Dados padrão restaurados.");
       }
 
-      const _m=parseInt(new URLSearchParams(location.search).get('module')); if(MODULES.some(x=>x.id===_m)) state.activeModule=_m;
+      const _q=new URLSearchParams(location.search); const _m=parseInt(_q.get('module')); if(MODULES.some(x=>x.id===_m)) state.activeModule=_m; if(_q.has('driver')) state.activeModule=13;
       renderNav();
       renderView();
     </script>
@@ -5137,7 +5294,7 @@
 (function(){
 const KB=[
 {id:1,k:"hospital clinica emergencia samu ambulancia socorro saude rota",t:"Hospital/clínica na rota: abra o módulo 1 e olhe os pinos vermelhos ✚ no mapa — eles são buscados ao longo de toda a rota do veículo selecionado. Na legenda do mapa aparece o hospital/clínica mais próximo do veículo e a distância aproximada. Clique no pino ✚ para ver nome/telefone quando cadastrados no OpenStreetMap. Se não aparecer nenhum, aproxime o mapa (zoom) ou mova ao longo da rota. Emergência real: SAMU 192, Bombeiros 193, PRF 191."},
-{id:1,k:"mapa torre controle veiculo frota rota gps satelite ruas apoio oficina prf policia hospital pedagio",t:"Módulo 1 — Torre de Controle 3D: mapa com camadas (satélite, escuro tático, relevo e ruas), veículos, rota e pontos reais do OpenStreetMap: apoio, oficinas, PRF/polícia, hospitais e pedágios. Atenção: GPS/telemetria ainda são simulados."},
+{id:1,k:"mapa torre controle veiculo frota rota gps satelite ruas apoio oficina prf policia hospital pedagio",t:"Módulo 1 — Torre de Controle 3D: mapa com camadas (satélite, escuro tático, relevo e ruas), veículos, rota e pontos reais do OpenStreetMap: apoio, oficinas, PRF/polícia, hospitais e pedágios. A frota do mapa é simulada; o GPS real do motorista fica no módulo 13, com permissão."},
 {id:2,k:"radar carga vazia retorno caminhao vazio frete volta",t:"Módulo 2 — Radar Zero Caminhão Vazio: procure carga de retorno por região/raio para reduzir km vazio, veja empresa, contato e contrato."},
 {id:3,k:"estoque wms giro pneu diesel ruptura almoxarifado",t:"Módulo 3 — Estoque & Giro (WMS): controle giro, capital parado, requisição por placa e alerta de itens com autonomia de até 5 dias."},
 {id:4,k:"fiscal reforma cbs ibs icms iss imposto tributo 2027",t:"Módulo 4 — Fiscal & Reforma: compara Pré-2027 com 2027 (CBS/IBS). É estimativa para planejamento; valide com contador antes de decidir."},
@@ -5147,6 +5304,7 @@ const KB=[
 {id:8,k:"manutencao documento vencimento odometro revisao pneu placa",t:"Módulo 8 — Manutenção & Documentação: odômetro, vida útil de componentes e vencimentos legais por placa."},
 {id:9,k:"jornada lei 13103 motorista descanso pausa direcao 5h30",t:"Módulo 9 — Jornada Lei 13.103: acompanha limite de 5h30 de direção contínua, pausas e descanso de 11h."},
 {id:10,k:"copiloto whatsapp resumo mensagem cliente disparo",t:"Módulo 10 — Copiloto & WhatsApp: monta resumo da frota/veículo/cotação e abre o WhatsApp em 1 clique. Confira o número antes de enviar."},
+{id:13,k:"gps real motorista localizacao velocidade cerca desvio alerta permissao posicao rastreio",t:"Módulo 13 — GPS Real do Motorista & Alertas: toque em Ativar GPS real e permita a localização. Ele mostra posição, velocidade e precisão reais deste aparelho e alerta excesso de velocidade, entrada/saída da cerca e desvio da rota. Limite honesto: ainda não envia à central (Appwrite não conectado) e a tela precisa ficar aberta. Link direto: ?driver=1"},
 {id:12,k:"checklist pre saida documentos cte mdfe ciot rntrc seguro cnh appwrite login empresa banco",t:"Módulo 12 — Checklist Pré-Saída & Appwrite: confira CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada. Só libera com 100%. Na mesma tela fica a integração Appwrite pronta: empresa, endpoint, Project ID, banco, e-mail e senha para testar a conexão real."},
 {id:11,k:"dre fechamento lucro margem frete minimo equilibrio viagem custo aprovar recusar",t:"Módulo 11 — Fechamento & DRE da Viagem: informe frete, km carregado/vazio, diesel, pedágio, motorista, manutenção, pneus, seguro, imposto e estadia. Ele mostra custo/km, margem, frete mínimo de equilíbrio e veredito APROVAR, REVISAR ou RECUSAR."},
 {id:1,k:"alerta sla auditoria geocerca cerca eta fase",t:"Abaixo dos módulos ficam Fase 2 (Alertas SLA & Auditoria) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico), para testar alertas, exportar CSV e simular entrada em zona de risco."},
@@ -5164,7 +5322,7 @@ const box=document.getElementById("pt360-chips");chips.forEach(([label,q])=>{con
 // Tour
 const steps=[
 {sel:"aside",title:"Bem-vindo ao PrimeTrack 360 👋",text:"É muita informação, mas eu te guio. À esquerda fica o menu com todos os módulos, agrupados por Operação, Financeiro/Fiscal e Segurança/IA."},
-{sel:"#app-content",mod:1,title:"1. Mapa da Torre de Controle",text:"Aqui você vê frota, rota e camadas. Hospital/clínica na rota = pino vermelho ✚ (buscado ao longo de toda a rota); na legenda aparece o mais próximo do veículo — clique no pino para detalhes. Apoio, oficinas, PRF e pedágios também já vêm no mapa. GPS ainda é simulado."},
+{sel:"#app-content",mod:1,title:"1. Mapa da Torre de Controle",text:"Aqui você vê frota, rota e camadas. Hospital/clínica na rota = pino vermelho ✚ (buscado ao longo de toda a rota); na legenda aparece o mais próximo do veículo — clique no pino para detalhes. Apoio, oficinas, PRF e pedágios também já vêm no mapa. GPS real do motorista: módulo 13, com permissão."},
 {sel:"#nav",mod:2,title:"2. Não volte vazio",text:"No Radar Zero Caminhão Vazio você procura carga de retorno. No Estoque (WMS), controla pneus, diesel e itens perto de acabar."},
 {sel:"#nav",mod:11,title:"3. Saiba se o frete dá lucro",text:"Fiscal, Diesel, Piso ANTT e principalmente o módulo 11 (DRE) mostram custo/km, margem e frete mínimo antes de aceitar a viagem."},
 {sel:"#nav",mod:9,title:"4. Segurança e lei",text:"Anti-Sinistro, Manutenção/Documentos e Jornada Lei 13.103 ajudam a evitar risco, vencimento e excesso de direção."},
