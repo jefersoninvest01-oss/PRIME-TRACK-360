@@ -596,6 +596,19 @@
       :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .demo-seal{position:fixed;left:14px;bottom:14px;z-index:9998;background:rgba(5,9,18,.92);border:1px solid var(--accent);color:#e0f2fe;padding:7px 12px;border-radius:999px;font-size:.76rem;font-weight:700}
       .demo-foot{color:var(--muted);font-size:.8rem;line-height:1.5;border-top:1px solid var(--border);padding-top:12px}
+
+      /* Design system modular (theme.css do README React/Vite, aplicado ao monolito) */
+      .brand-mark{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:var(--grad);color:#04101c;font-weight:900;letter-spacing:-.5px;box-shadow:0 8px 22px rgba(34,211,238,.28);flex:0 0 auto}
+      .brand{gap:12px;justify-content:flex-start}
+      .brand .badge{margin-left:auto}
+      .side-foot{margin-top:auto;border:1px solid var(--border);border-radius:12px;padding:12px;background:rgba(20,34,59,.55);color:var(--muted);font-size:.78rem;line-height:1.55}
+      .side-foot strong{color:var(--text);display:block;font-size:.82rem}
+      .topbar{position:sticky;top:14px;z-index:50}
+      .card,.kpi-card,.load-card,.sphere-card{transition:border-color .16s ease,transform .16s ease}
+      .card:hover,.kpi-card:hover{border-color:rgba(34,211,238,.45)}
+      #pt360-extra{display:flex;flex-direction:column;gap:18px}
+      #pt360-extra:empty{display:none}
+      #pt360-extra section{margin:0!important}
       @media (prefers-reduced-motion: reduce){*{transition:none!important}}
       @media (max-width: 960px) {
         body {
@@ -660,6 +673,7 @@
   <body>
     <aside>
       <div class="brand">
+        <span class="brand-mark" aria-hidden="true">PT</span>
         <div>
           PrimeTrack 360
           <span class="brand-sub">Executive Control Tower</span>
@@ -667,6 +681,7 @@
         <span class="badge" id="mode-badge">2027</span>
       </div>
       <nav id="nav"></nav>
+      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. GPS/telemetria simulados; Appwrite ainda não conectado.</div>
     </aside>
 
     <main>
@@ -718,6 +733,7 @@
       </div>
 
       <section id="app-content"></section>
+      <section id="pt360-extra" aria-label="Alertas, auditoria e geocercas"></section>
       <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota, telemetria, bloqueio, cerca eletrônica e alertas são simulados neste navegador (localStorage), sem rastreador real conectado. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
     </main>
 
@@ -3826,7 +3842,7 @@
       <div id="pt360-alerts-list" style="display:grid;gap:8px;margin-bottom:14px;"></div>
       <div style="font-size:12px;color:#94a3b8;" id="pt360-audit-summary"></div>
     `;
-          (document.querySelector('main')||document.body).appendChild(panel);
+          (document.getElementById('pt360-extra')||document.querySelector('main')||document.body).appendChild(panel);
 
           document.getElementById("btn-pt-demo-p1").onclick = () =>
             PT_ALERTS.create({
@@ -4119,7 +4135,7 @@
     `;
           const anchor = document.getElementById("pt360-fase2-panel");
           if (anchor) anchor.insertAdjacentElement("afterend", panel);
-          else (document.querySelector('main')||document.body).appendChild(panel);
+          else (document.getElementById('pt360-extra')||document.querySelector('main')||document.body).appendChild(panel);
 
           const sel = document.getElementById("pt3-lang");
           sel.value = PT_I18N.getLang();
