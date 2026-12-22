@@ -10,7 +10,7 @@ Site principal: https://prime-track-360.vercel.app
 - Dependabot monitorando GitHub Actions.
 
 ## Limites honestos
-Protótipo demonstrativo: dados operacionais ainda ficam no navegador; sincronização com o banco em validação. CSP permite script/style inline porque o app é um arquivo único — migração para arquivos externos permitirá remover `unsafe-inline`.
+Torre de controle profissional: dados operacionais ainda ficam no navegador; sincronização com o banco em validação. CSP permite script/style inline porque o app é um arquivo único — migração para arquivos externos permitirá remover `unsafe-inline`.
 
 ## Reportar vulnerabilidade
 E-mail: solucoesdigitaisdev1@gmail.com — não abra issue pública com dados sensíveis.

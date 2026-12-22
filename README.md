@@ -1,11 +1,11 @@
 # PrimeTrack 360 — Control Tower
 
-> **Protótipo demonstrativo** da **Soluções Digitais Dev1** — torre de controle logística em arquivo único, sem build.
+> **Torre de controle logística profissional** da **Soluções Digitais Dev1** — operação, frota, custos e alertas em um só lugar.
 
 **🔗 Site ao vivo (principal):** https://prime-track-360.vercel.app
 **🪞 Espelho (GitHub Pages):** https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
 
-![Status](https://img.shields.io/badge/status-prot%C3%B3tipo%20demonstrativo-orange)
+![Status](https://img.shields.io/badge/status-torre%20profissional-0ea5e9)
 ![Stack](https://img.shields.io/badge/stack-HTML%20%2B%20CSS%20%2B%20JavaScript-blue)
 ![Mapa](https://img.shields.io/badge/mapa-MapLibre%20GL%20%2B%20Leaflet-green)
 
@@ -15,7 +15,7 @@
 
 O **PrimeTrack 360** é uma torre de controle para transportadoras e operações logísticas, criada para atacar as dores do dia a dia: frota sem visibilidade, retorno vazio, custo de diesel sem controle, risco de sinistro, piso de frete, manutenção vencida e jornada do motorista.
 
-Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo), os cálculos rodam no navegador e os dados ficam salvos localmente. A frota do mapa é **simulada**, mas o **Módulo 13 usa o GPS real do aparelho do motorista** (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — ainda sem envio à central (ver [Limites honestos](#limites-honestos)).
+Nesta versão é uma **torre de controle profissional**: o mapa é real (tiles ao vivo), os cálculos rodam no navegador e os dados ficam salvos localmente. A frota do mapa é **simulada**, mas o **Módulo 13 usa o GPS real do aparelho do motorista** (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — ainda sem envio à central (ver [Limites honestos](#limites-honestos)).
 
 ## Módulos
 
@@ -117,4 +117,4 @@ PRIME-TRACK-360/
 
 ---
 
-*PrimeTrack 360 é um protótipo demonstrativo. Não substitui rastreador veicular homologado, sistema fiscal ou orientação contábil/jurídica.*
+*PrimeTrack 360 é uma torre de controle logística profissional. Não substitui rastreador veicular homologado, sistema fiscal ou orientação contábil/jurídica.*

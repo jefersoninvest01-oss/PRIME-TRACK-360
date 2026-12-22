@@ -1008,7 +1008,7 @@
     </form>
     <div class="pt-login-or">ou</div>
     <button type="button" class="pt-login-demo" id="pt-login-demo">▶ Entrar como demonstração (sem conta)</button>
-    <p class="pt-login-note"><strong>Transparência:</strong> o login é real (Appwrite) e sua senha nunca é salva nesta página. Na demonstração, a frota é simulada e os dados ficam só neste navegador. A sincronização dos dados da operação com o banco ainda está em validação — por isso o selo de protótipo demonstrativo continua dentro do sistema.</p>
+    <p class="pt-login-note"><strong>Transparência:</strong> o login é real (Appwrite) e sua senha nunca é salva nesta página. Na demonstração, a frota é simulada e os dados ficam só neste navegador. A sincronização dos dados da operação com o banco ainda está em validação — por isso mantemos este aviso de transparência dentro do sistema.</p>
   </section>
 </div>
 <script>
@@ -1025,7 +1025,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       </div>
       <nav id="nav"></nav>
       <div id="pt-session" aria-live="polite">Verificando sessão…</div>
-      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. Frota do mapa é simulada; GPS real do motorista no módulo 13 (com permissão). Entrada com login Appwrite ou demonstração. Dados da operação ainda locais; sincronização com o banco em validação.</div>
+      <div class="side-foot"><strong>Torre de Controle Profissional</strong>Dados locais neste navegador. Frota do mapa é simulada; GPS real do motorista no módulo 13 (com permissão). Entrada com login Appwrite ou demonstração. Dados da operação ainda locais; sincronização com o banco em validação.</div>
     </aside>
 
     <main>
@@ -1078,10 +1078,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
 
       <section id="app-content"></section>
       <section id="pt360-extra" aria-label="Alertas, auditoria e geocercas"></section>
-      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota/telemetria do mapa e bloqueio são simulados. O módulo 13 usa o GPS real deste aparelho (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — sem enviar à central automaticamente ainda — o login é feito na entrada (Appwrite), mas envio/sincronização ainda dependem de atributos e permissões das coleções. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
+      <footer class="demo-foot">PrimeTrack 360 — torre de controle logística profissional da Soluções Digitais Dev1. Frota/telemetria do mapa e bloqueio são simulados. O módulo 13 usa o GPS real deste aparelho (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — sem enviar à central automaticamente ainda — o login é feito na entrada (Appwrite), mas envio/sincronização ainda dependem de atributos e permissões das coleções. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
     </main>
 
-    <div class="demo-seal">Protótipo demonstrativo • Soluções Digitais Dev1</div>
+    <div class="demo-seal">Torre de Controle Profissional • Soluções Digitais Dev1</div>
     <div class="toast-box" id="toasts"></div>
 
     <script>
@@ -1965,7 +1965,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         </div>
         <div class="card"><h3>Limites honestos (leia antes de ativar)</h3>
           <ul class="plan-feats">
-            <li>Hoje o PrimeTrack 360 está em <strong>protótipo demonstrativo avançado</strong>: os módulos funcionam e você pode testar tudo nesta página.</li>
+            <li>Hoje o PrimeTrack 360 é uma <strong>torre de controle profissional</strong>: os módulos funcionam e você pode operar e testar tudo nesta página.</li>
             <li><strong>Login e banco de dados (Appwrite)</strong> estão configurados no site (projeto, banco primetrack_db e coleções audit_log, checklist_pre_saida e gps_readings). O login ainda precisa ser provado com um usuário real no módulo 12; até lá, e até atributos/permissões serem definidos, os dados ficam neste navegador e o GPS do motorista ainda não chega à central em tempo real.</li>
             <li>A frota exibida no mapa da torre é <strong>simulada</strong>; o GPS real é o do módulo 13, no aparelho do motorista.</li>
             <li>Cálculos fiscais (CBS/IBS), piso ANTT, diesel e jornada são <strong>estimativas para decisão</strong> — valide com seu contador e com a tabela oficial vigente.</li>
@@ -4568,7 +4568,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         if(!Array.isArray(state.tripClosures)) state.tripClosures=[];
         const d=state.tripDre;
         el.innerHTML=`
-        <div class="disclaimer">Novo — o que faltava para decidir como os grandes: <strong>fechamento financeiro da viagem</strong>. Valores estimados a partir dos dados digitados (protótipo local, sem banco/login ainda); confira com sua planilha/contador no piloto.</div>
+        <div class="disclaimer">Novo — o que faltava para decidir como os grandes: <strong>fechamento financeiro da viagem</strong>. Valores estimados a partir dos dados digitados (estimativa a partir dos dados informados); confira com sua planilha/contador no piloto.</div>
         <div class="card"><h3 style="margin-top:0">Dados da viagem</h3>
           <div class="grid g-3">
             <label>Rota <input value="${esc(d.route)}" maxlength="120" oninput="updateDre('route',this.value)" /></label>
