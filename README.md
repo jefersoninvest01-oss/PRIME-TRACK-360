@@ -20,7 +20,7 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 
 | # | Módulo | O que faz |
 |---|--------|-----------|
-| 1 | **Torre de Controle 3D** | Mapa MapLibre GL com camadas satélite com ruas/nomes, escuro tático legível, relevo e ruas (OpenStreetMap), pontos reais do OpenStreetMap com liga/desliga (pontos de apoio, oficinas, PRF/polícia, hospitais e pedágios, via Overpass), marcadores de veículos, rota calculada via OSRM e fallback Leaflet |
+| 1 | **Torre de Controle 3D** | Mapa MapLibre GL com camadas satélite com ruas/nomes, escuro tático legível, relevo e ruas (OpenStreetMap), pontos reais do OpenStreetMap sempre no mapa, com legenda compacta (pontos de apoio, oficinas, PRF/polícia, hospitais e pedágios, via Overpass), marcadores de veículos, rota calculada via OSRM e fallback Leaflet |
 | 2 | **Radar de carga de retorno** | Oportunidades de frete de retorno para reduzir quilômetro vazio |
 | 3 | **Estoque WMS** | Controle de estoque/armazém integrado à operação |
 | 4 | **Simulador fiscal CBS/IBS** | Estimativa de impacto da Reforma Tributária no frete |

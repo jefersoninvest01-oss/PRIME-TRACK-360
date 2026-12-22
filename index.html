@@ -165,7 +165,7 @@
         flex-direction: column;
         gap: 18px;
         max-width: 1760px;
-        width: 100%;
+        width: 100%; min-width: 0;
       }
       .topbar {
         display: flex;
@@ -215,6 +215,7 @@
         grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       }
       .card {
+        min-width: 0; max-width: 100%;
         background: var(--panel);
         backdrop-filter: blur(10px);
         border: 1px solid var(--border);
@@ -407,18 +408,12 @@
 
       /* Mapa 3D Executivo */
       .map-stage-wrap {
-        position: relative;
+        position: relative; min-width: 0; max-width: 100%;
         border-radius: 14px;
         overflow: hidden;
         border: 1px solid rgba(56, 189, 248, 0.35);
         box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
         background: #040811;
-      }
-      .map-stage-wrap.expanded-map {
-        position: fixed;
-        inset: 14px;
-        z-index: 9000;
-        border-radius: 16px;
       }
       .map-toolbar {
         display: flex;
@@ -449,15 +444,23 @@
         background: #22c55e;
         box-shadow: 0 0 10px #22c55e;
       }
+      .map-canvas-wrap { position: relative; }
       #map {
-        height: 66vh;
-        min-height: 560px;
+        height: 74vh;
+        min-height: 620px;
         width: 100%;
       }
-      .map-stage-wrap.expanded-map #map {
-        height: calc(100vh - 82px);
-        min-height: 420px;
+      .map-legend {
+        position: absolute; left: 12px; bottom: 12px; z-index: 5;
+        display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center;
+        max-width: min(760px, calc(100% - 24px));
+        padding: 8px 12px; border-radius: 999px;
+        background: rgba(5,5,8,.78); border: 1px solid rgba(255,255,255,.28);
+        backdrop-filter: blur(8px); color: #f4f4f5; font-size: .74rem; font-weight: 600;
+        box-shadow: 0 10px 28px rgba(0,0,0,.5); pointer-events: none;
       }
+      .map-legend-item { display: inline-flex; align-items: center; white-space: nowrap; }
+      .map-legend-status { color: #cbd5e1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
       .fleet-pin-3d {
         width: 26px;
         height: 26px;
@@ -638,9 +641,11 @@
           padding: 10px 12px;
         }
         #map {
-          height: 56vh;
-          min-height: 400px;
+          height: 64vh;
+          min-height: 460px;
         }
+        .map-legend { border-radius: 14px; }
+        .map-legend-status { display: none; }
       }
       @media print {
         aside,
@@ -892,7 +897,13 @@
         .map-toolbar {
           background: var(--gloss), linear-gradient(180deg, #34343e, #09090c);
           border-bottom: 1px solid rgba(255,255,255,.26);
+          flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%;
         }
+        .map-toolbar::-webkit-scrollbar { display: none; }
+        .map-toolbar .row { flex-wrap: nowrap; min-width: 0; }
+        .map-toolbar button { padding: 6px 9px; font-size: .74rem; white-space: nowrap; flex: 0 0 auto; }
+        .map-toolbar .row { gap: 6px; }
+        .map-toolbar .map-live-pill { white-space: nowrap; flex: 0 0 auto; font-size: .74rem; padding: 5px 9px; }
         .map-live-pill {
           background: linear-gradient(180deg, rgba(0,230,118,.34), rgba(0,80,42,.45));
           color: #dcffec; border-color: rgba(0,230,118,.75);
@@ -905,9 +916,7 @@
           font-size: 9px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6);
           border: 2px solid #fff; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.55);
         }
-        .poi-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
         .poi-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid #fff; vertical-align: -1px; }
-        #poi-status { font-size: .78rem; color: #cbd5e1; }
         .demo-seal {
           background: var(--gloss), linear-gradient(120deg, #1c1c22, #000);
           border: 1px solid rgba(0,229,255,.72); color: #fff;
@@ -1106,7 +1115,7 @@
         mapPitch3D: 54,
         mapBearing: -10,
         liveTracking: true,
-        poiLayers: { apoio: true, oficinas: false, policia: true, hospital: false, pedagio: true },
+        poiLayers: { apoio: true, oficinas: true, policia: true, hospital: true, pedagio: true },
         wmsFilters: {
           query: "",
           category: "ALL",
@@ -1393,7 +1402,7 @@
               ...(parsed.sharedTrip || {}),
             },
             tripDre: { ...deepClone(DEFAULT_STATE.tripDre), ...(parsed.tripDre || {}) },
-            poiLayers: { ...deepClone(DEFAULT_STATE.poiLayers), ...(parsed.poiLayers || {}) },
+            poiLayers: { apoio: true, oficinas: true, policia: true, hospital: true, pedagio: true },
             tripClosures: Array.isArray(parsed.tripClosures) ? parsed.tripClosures.slice(0,100) : [],
           };
           merged.fleet =
@@ -1731,15 +1740,15 @@
                 <button class="secondary" onclick="toggleMapPitch3D()">3D / 2D</button>
                 <button class="secondary" onclick="rotateMap3D()">Girar 360°</button>
                 <button class="secondary" onclick="resetMapCamera3D()">Visão Geral</button>
-                <button class="action" onclick="toggleExpandMap()">Tela Grande</button>
-              </div>
-              <div class="poi-row">
-                <strong style="font-size:.82rem;">Pontos reais (OpenStreetMap):</strong>
-                ${Object.entries(POI_CATEGORIES).map(([k, c]) => `<button class="secondary ${state.poiLayers && state.poiLayers[k] ? "active-tool" : ""}" id="poi-btn-${k}" onclick="togglePoiLayer('${k}')"><span class="poi-dot" style="background:${c.color}"></span>${c.label}</button>`).join("")}
-                <span id="poi-status">Ative uma camada e aproxime o mapa. Fonte: OpenStreetMap (dados da comunidade, podem estar incompletos).</span>
               </div>
             </div>
-            <div id="map"></div>
+            <div class="map-canvas-wrap">
+              <div id="map"></div>
+              <div class="map-legend" aria-label="Legenda dos pontos no mapa">
+                ${Object.values(POI_CATEGORIES).map((c) => `<span class="map-legend-item"><span class="poi-dot" style="background:${c.color}"></span>${c.label}</span>`).join("")}
+                <span id="poi-status" class="map-legend-status">Pontos reais OpenStreetMap no mapa</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1894,7 +1903,7 @@
         }).join("");
         const query = `[out:json][timeout:30];(${parts});out center qt 300;`;
         const seq = ++poiFetchSeq;
-        poiStatus("Buscando pontos reais no OpenStreetMap…");
+        poiStatus("Buscando pontos…");
         for (const endpoint of POI_ENDPOINTS) {
           try {
             const ctrl = new AbortController();
@@ -1923,22 +1932,13 @@
             }).filter(Boolean);
             renderPoiMarkers();
             const counts = active.map((k) => `${POI_CATEGORIES[k].label}: ${poiCache.filter((p) => p.cat === k).length}`).join(" • ");
-            poiStatus(`${counts} (raio ${Math.round(radius / 1000)} km do centro do mapa, até 300 pontos). Fonte: OpenStreetMap, dados da comunidade — podem estar incompletos.`);
+            poiStatus(`OpenStreetMap • raio ${Math.round(radius / 1000)} km`);
             return;
           } catch { /* tenta o próximo endpoint */ }
         }
-        if (seq === poiFetchSeq) poiStatus("OpenStreetMap/Overpass ocupado agora — pontos não carregaram. Aproxime o mapa ou tente de novo em instantes.");
+        if (seq === poiFetchSeq) poiStatus("OpenStreetMap ocupado — tente aproximar");
       }
 
-      function togglePoiLayer(key) {
-        if (!POI_CATEGORIES[key]) return;
-        state.poiLayers = state.poiLayers || {};
-        state.poiLayers[key] = !state.poiLayers[key];
-        saveState();
-        const btn = document.getElementById("poi-btn-" + key);
-        if (btn) btn.classList.toggle("active-tool", !!state.poiLayers[key]);
-        fetchPois();
-      }
 
       function buildRasterStyle(layerKey) {
         const cfg = MAP_TILES[layerKey] || MAP_TILES.satellite;
@@ -2224,14 +2224,6 @@
         });
       }
 
-      function toggleExpandMap() {
-        const wrap = document.getElementById("map-stage");
-        if (!wrap) return;
-        wrap.classList.toggle("expanded-map");
-        setTimeout(() => {
-          if (map3D) map3D.resize();
-        }, 120);
-      }
 
       function applyCityPresetCoords() {
         const destName = (
