@@ -4982,5 +4982,100 @@
         document.addEventListener("DOMContentLoaded", mount);
       })();
     </script>
-  </body>
+  
+<style>
+#pt360-assistant{position:fixed;right:18px;bottom:54px;z-index:9998;font-family:Inter,system-ui,sans-serif}
+#pt360-fab{border:0;cursor:pointer;color:#fff;font-weight:800;padding:14px 18px;border-radius:999px;background:linear-gradient(90deg,#06b6d4,#8b5cf6,#ec4899);box-shadow:0 10px 30px rgba(139,92,246,.55)}
+#pt360-panel{display:none;width:min(390px,92vw);height:min(560px,78vh);margin-bottom:12px;background:linear-gradient(160deg,#2b2f36,#0a0a0c);border:1px solid #9ca3af66;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px #000c;color:#f8fafc;flex-direction:column}
+#pt360-panel.open{display:flex}
+.pt360-head{padding:14px 16px;background:linear-gradient(90deg,#164e63,#4c1d95,#831843)}
+.pt360-head b{font-size:1.05rem}.pt360-head small{display:block;color:#e5e7eb;margin-top:3px;line-height:1.35}
+#pt360-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.pt360-msg{max-width:88%;padding:10px 12px;border-radius:14px;line-height:1.45;font-size:.92rem;white-space:pre-line}
+.pt360-bot{background:#ffffff14;border:1px solid #ffffff22;align-self:flex-start}
+.pt360-user{background:linear-gradient(90deg,#0891b2,#7c3aed);align-self:flex-end}
+.pt360-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}
+.pt360-chips button,.pt360-open{cursor:pointer;border:1px solid #67e8f988;background:#111827;color:#e0f2fe;border-radius:999px;padding:7px 10px;font-size:.8rem}
+.pt360-form{display:flex;gap:8px;padding:12px;border-top:1px solid #ffffff22}
+.pt360-form input{flex:1;min-width:0;background:#000;color:#fff;border:1px solid #9ca3af88;border-radius:12px;padding:11px}
+.pt360-form button{border:0;border-radius:12px;padding:0 16px;font-weight:800;color:#fff;background:linear-gradient(90deg,#06b6d4,#ec4899);cursor:pointer}
+#pt360-tour{position:fixed;inset:0;z-index:10000;display:none;background:rgba(0,0,0,.68);align-items:flex-end;justify-content:center;padding:22px;font-family:Inter,system-ui,sans-serif}
+#pt360-tour.open{display:flex}
+.pt360-card{width:min(560px,94vw);background:linear-gradient(160deg,#343943,#09090b);color:#fff;border:1px solid #d1d5db77;border-radius:22px;padding:22px;box-shadow:0 30px 80px #000}
+.pt360-card h2{margin:4px 0 8px}.pt360-card p{color:#e5e7eb;line-height:1.55}
+.pt360-progress{height:8px;background:#ffffff22;border-radius:99px;overflow:hidden}.pt360-progress i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);transition:width .3s}
+.pt360-actions{display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
+.pt360-actions button{cursor:pointer;border-radius:12px;padding:11px 16px;font-weight:800;border:1px solid #ffffff44;background:#1f2937;color:#fff}
+.pt360-actions .primary{border:0;background:linear-gradient(90deg,#06b6d4,#8b5cf6,#ec4899)}
+.pt360-highlight{outline:3px solid #22d3ee!important;outline-offset:3px;box-shadow:0 0 0 6px #ec489955!important}
+@media(max-width:640px){#pt360-assistant{right:12px;bottom:48px}}
+</style>
+<div id="pt360-assistant" aria-label="Assistente PrimeTrack">
+ <section id="pt360-panel" role="dialog" aria-label="Assistente de ajuda">
+  <div class="pt360-head"><b>✨ Assistente PrimeTrack</b><small>Conheço todos os módulos e te levo até eles. Assistente local com respostas programadas — sem IA externa e sem enviar seus dados.</small></div>
+  <div id="pt360-msgs"></div>
+  <div class="pt360-chips" id="pt360-chips"></div>
+  <form class="pt360-form" id="pt360-form"><input id="pt360-input" placeholder="Ex.: como calculo o frete mínimo?" autocomplete="off"><button>Enviar</button></form>
+ </section>
+ <button id="pt360-fab" type="button">✨ IA Ajuda</button>
+</div>
+<div id="pt360-tour" role="dialog" aria-modal="true" aria-label="Tour guiado">
+ <div class="pt360-card"><div class="pt360-progress"><i id="pt360-bar"></i></div><small id="pt360-step"></small><h2 id="pt360-title"></h2><p id="pt360-text"></p>
+ <div class="pt360-actions"><button id="pt360-skip" type="button">Pular tour</button><span><button id="pt360-prev" type="button">Voltar</button> <button id="pt360-next" class="primary" type="button">Próximo</button></span></div></div>
+</div>
+<script>
+(function(){
+const KB=[
+{id:1,k:"mapa torre controle veiculo frota rota gps satelite ruas apoio oficina prf policia hospital pedagio",t:"Módulo 1 — Torre de Controle 3D: mapa com camadas (satélite, escuro tático, relevo e ruas), veículos, rota e pontos reais do OpenStreetMap: apoio, oficinas, PRF/polícia, hospitais e pedágios. Atenção: GPS/telemetria ainda são simulados."},
+{id:2,k:"radar carga vazia retorno caminhao vazio frete volta",t:"Módulo 2 — Radar Zero Caminhão Vazio: procure carga de retorno por região/raio para reduzir km vazio, veja empresa, contato e contrato."},
+{id:3,k:"estoque wms giro pneu diesel ruptura almoxarifado",t:"Módulo 3 — Estoque & Giro (WMS): controle giro, capital parado, requisição por placa e alerta de itens com autonomia de até 5 dias."},
+{id:4,k:"fiscal reforma cbs ibs icms iss imposto tributo 2027",t:"Módulo 4 — Fiscal & Reforma: compara Pré-2027 com 2027 (CBS/IBS). É estimativa para planejamento; valide com contador antes de decidir."},
+{id:5,k:"roteirizador diesel consumo pedagio custo km rota combustivel",t:"Módulo 5 — Roteirizador & Diesel S10: estima consumo pela distância, pedágio e custo por km da rota."},
+{id:6,k:"anti sinistro roubo bloqueio cerca jammer seguranca risco",t:"Módulo 6 — Escudo Anti-Sinistro: bloqueio, cerca eletrônica e jammer em simulação. Ainda não há rastreador real conectado."},
+{id:7,k:"antt piso minimo frete tabela eixo coeficiente",t:"Módulo 7 — Piso Mínimo ANTT: calcula coeficiente por km + carga/descarga por eixos e alerta frete abaixo do piso. Confira sempre a tabela oficial vigente."},
+{id:8,k:"manutencao documento vencimento odometro revisao pneu placa",t:"Módulo 8 — Manutenção & Documentação: odômetro, vida útil de componentes e vencimentos legais por placa."},
+{id:9,k:"jornada lei 13103 motorista descanso pausa direcao 5h30",t:"Módulo 9 — Jornada Lei 13.103: acompanha limite de 5h30 de direção contínua, pausas e descanso de 11h."},
+{id:10,k:"copiloto whatsapp resumo mensagem cliente disparo",t:"Módulo 10 — Copiloto & WhatsApp: monta resumo da frota/veículo/cotação e abre o WhatsApp em 1 clique. Confira o número antes de enviar."},
+{id:11,k:"dre fechamento lucro margem frete minimo equilibrio viagem custo aprovar recusar",t:"Módulo 11 — Fechamento & DRE da Viagem: informe frete, km carregado/vazio, diesel, pedágio, motorista, manutenção, pneus, seguro, imposto e estadia. Ele mostra custo/km, margem, frete mínimo de equilíbrio e veredito APROVAR, REVISAR ou RECUSAR."},
+{id:1,k:"alerta sla auditoria geocerca cerca eta fase",t:"Abaixo dos módulos ficam Fase 2 (Alertas SLA & Auditoria) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico), para testar alertas, exportar CSV e simular entrada em zona de risco."},
+{id:1,k:"backup exportar importar json pdf imprimir resetar salvar dados",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Hoje os dados ficam neste navegador; login/Appwrite ainda não estão conectados."},
+{id:1,k:"comecar inicio perdido ajuda tour onde clicar primeiro",t:"Comece pelo tour guiado. Depois: 1) veja a frota no mapa, 2) calcule a viagem no DRE (módulo 11), 3) confira piso ANTT e jornada antes de aceitar o frete."}
+];
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const panel=document.getElementById("pt360-panel"),msgs=document.getElementById("pt360-msgs");
+function add(text,who,id){const d=document.createElement("div");d.className="pt360-msg "+(who==="user"?"pt360-user":"pt360-bot");d.textContent=text;if(id){d.appendChild(document.createElement("br"));const b=document.createElement("button");b.className="pt360-open";b.textContent="Abrir módulo "+id;b.onclick=()=>{if(window.selectModule)selectModule(id);panel.classList.remove("open");window.scrollTo({top:0,behavior:"smooth"})};d.appendChild(b)}msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight}
+function answer(q){add(q,"user");const n=norm(q);let best=null,score=0;KB.forEach(x=>{let sc=0;x.k.split(" ").forEach(w=>{if(n.includes(norm(w)))sc++});if(sc>score){score=sc;best=x}});setTimeout(()=>{if(best&&score)add(best.t,"bot",best.id);else add("Posso ajudar com mapa, carga de retorno, estoque, fiscal, diesel, ANTT, DRE/lucro, segurança, manutenção, jornada e WhatsApp. Toque em um atalho ou pergunte, por exemplo: “como calculo o frete mínimo?”","bot")},250)}
+document.getElementById("pt360-fab").onclick=()=>{panel.classList.toggle("open");if(panel.classList.contains("open")&&!msgs.children.length)add("Olá! Eu sou o assistente do PrimeTrack 360. Não se perca: pergunte qualquer coisa ou toque em um atalho. Também posso refazer o tour guiado.","bot")};
+document.getElementById("pt360-form").onsubmit=e=>{e.preventDefault();const i=document.getElementById("pt360-input");if(i.value.trim()){answer(i.value.trim());i.value=""}};
+const chips=[["▶ Refazer tour",null],["🗺 Mapa e pontos","mapa pontos apoio prf pedagio"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🧾 Fiscal 2027","fiscal cbs ibs"]];
+const box=document.getElementById("pt360-chips");chips.forEach(([label,q])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>q?answer(q):(panel.classList.remove("open"),startTour(true));box.appendChild(b)});
+// Tour
+const steps=[
+{sel:"aside",title:"Bem-vindo ao PrimeTrack 360 👋",text:"É muita informação, mas eu te guio. À esquerda fica o menu com todos os módulos, agrupados por Operação, Financeiro/Fiscal e Segurança/IA."},
+{sel:"#app-content",mod:1,title:"1. Mapa da Torre de Controle",text:"Aqui você vê frota, rota e camadas do mapa. Os pontos de apoio, oficinas, PRF/polícia, hospitais e pedágios já vêm no mapa. GPS ainda é simulado nesta vitrine."},
+{sel:"#nav",mod:2,title:"2. Não volte vazio",text:"No Radar Zero Caminhão Vazio você procura carga de retorno. No Estoque (WMS), controla pneus, diesel e itens perto de acabar."},
+{sel:"#nav",mod:11,title:"3. Saiba se o frete dá lucro",text:"Fiscal, Diesel, Piso ANTT e principalmente o módulo 11 (DRE) mostram custo/km, margem e frete mínimo antes de aceitar a viagem."},
+{sel:"#nav",mod:9,title:"4. Segurança e lei",text:"Anti-Sinistro, Manutenção/Documentos e Jornada Lei 13.103 ajudam a evitar risco, vencimento e excesso de direção."},
+{sel:"#pt360-fab",mod:10,title:"5. Eu fico aqui para ajudar ✨",text:"Toque em “IA Ajuda” quando se perder. Pergunte em português simples e eu explico e abro o módulo certo. No módulo 10 você ainda monta o resumo para WhatsApp."}
+];
+let cur=0;const tour=document.getElementById("pt360-tour");
+function clearHi(){document.querySelectorAll(".pt360-highlight").forEach(e=>e.classList.remove("pt360-highlight"))}
+function show(){const st=steps[cur];if(st.mod&&window.selectModule)selectModule(st.mod);clearHi();const el=document.querySelector(st.sel);if(el){el.classList.add("pt360-highlight");el.scrollIntoView({block:"nearest",behavior:"smooth"})}
+document.getElementById("pt360-step").textContent="Passo "+(cur+1)+" de "+steps.length;
+document.getElementById("pt360-title").textContent=st.title;document.getElementById("pt360-text").textContent=st.text;
+document.getElementById("pt360-bar").style.width=((cur+1)/steps.length*100)+"%";
+document.getElementById("pt360-prev").disabled=cur===0;
+document.getElementById("pt360-next").textContent=cur===steps.length-1?"Concluir ✓":"Próximo"}
+function end(){tour.classList.remove("open");clearHi();try{localStorage.setItem("pt360_tour_done","1")}catch(e){}}
+function startTour(){cur=0;tour.classList.add("open");show()}
+window.pt360StartTour=startTour;
+document.getElementById("pt360-next").onclick=()=>{if(cur<steps.length-1){cur++;show()}else end()};
+document.getElementById("pt360-prev").onclick=()=>{if(cur>0){cur--;show()}};
+document.getElementById("pt360-skip").onclick=end;
+let done=false;try{done=localStorage.getItem("pt360_tour_done")==="1"}catch(e){}
+if(!done)setTimeout(()=>startTour(),900);
+})();
+</script>
+
+</body>
 </html>
