@@ -31,6 +31,7 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 | 9 | **Jornada Lei 13.103** | Controle de jornada e descanso do motorista |
 | 10 | **Copiloto WhatsApp** | Mensagens prontas para motorista/cliente com número sanitizado |
 | 11 | **Fechamento & DRE da Viagem** | Custo real por viagem (diesel, km vazio, pedágio, motorista, manutenção, pneus, seguro, imposto, estadia), margem, frete mínimo de equilíbrio, veredito aprovar/revisar/recusar, histórico salvo e exportação CSV |
+| 12 | **Checklist Pré-Saída & Appwrite** | CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada; liberação só com 100%. Integração Appwrite pronta (empresa, endpoint, Project ID, banco e login) — conexão real depende de configurar o projeto/plataforma Web e entrar com usuário real |
 
 Além disso: **assistente IA local** (botão flutuante “IA Ajuda”, respostas programadas sobre todos os módulos, sem IA externa e sem enviar dados) com **tour guiado de 6 passos na primeira entrada** (reabrível pelo assistente), backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
 
@@ -65,7 +66,7 @@ Transparência faz parte do produto. Nesta versão:
 
 - ⚠️ **Frota, telemetria, bloqueio, cerca eletrônica e alertas são simulados.** O mapa e as rotas são reais; a posição dos caminhões, não — ainda não há GPS/rastreador conectado.
 - ⚠️ **Pontos de interesse são dados abertos da comunidade OpenStreetMap** (apoio, oficinas, polícia/PRF, hospitais, pedágios): reais, mas podem estar incompletos ou desatualizados — não são lista oficial da PRF, de concessionárias nem de hospitais. A busca depende da API pública Overpass, que pode estar ocupada em alguns momentos.
-- ⚠️ **Sem login e sem multiusuário.** Existe um adaptador Appwrite no código, mas ele **não está conectado** (sem endpoint/projeto configurado). Hoje não é um SaaS multi-cliente.
+- ⚠️ **Sem login e sem multiusuário.** O Módulo 12 traz a integração Appwrite pronta (configuração + login), mas ela **não está conectada** até preencher endpoint/Project ID, cadastrar a plataforma Web no Appwrite e provar o login. Hoje não é um SaaS multi-cliente.
 - ⚠️ **Cálculos são estimativas de planejamento** (fiscal CBS/IBS, piso ANTT, diesel, jornada). Validar com contador e com a tabela oficial vigente antes de uso real.
 - ⚠️ Dados só neste navegador (`localStorage`); limpar o navegador apaga os cadastros sem backup exportado.
 

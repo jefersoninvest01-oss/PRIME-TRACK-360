@@ -1585,6 +1585,14 @@
           sub: "Limite de 5h30 de direção contínua, pausas e descanso de 11h",
         },
         {
+          id: 12,
+          num: "12",
+          group: "Segurança, Compliance & IA",
+          label: "Checklist Pré-Saída & Appwrite",
+          title: "12. Checklist Documental Pré-Saída",
+          sub: "CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo e carga — liberação só com tudo conferido; integração Appwrite pronta para conectar",
+        },
+        {
           id: 10,
           num: "10",
           group: "Segurança, Compliance & IA",
@@ -1601,7 +1609,7 @@
         const groups = [
           { name: "Operação & Frota", ids: [1, 2, 3] },
           { name: "Financeiro & Fiscal", ids: [4, 5, 7, 11] },
-          { name: "Segurança, Compliance & IA", ids: [6, 8, 9, 10] },
+          { name: "Segurança, Compliance & IA", ids: [6, 8, 9, 12, 10] },
         ];
 
         nav.innerHTML = groups
@@ -1676,6 +1684,8 @@
             return renderCopilot(el);
           case 11:
             return renderTripDre(el);
+          case 12:
+            return renderPreDeparture(el);
           default:
             return renderTower(el);
         }
@@ -4029,6 +4039,78 @@
           <div class="card"><h3 style="margin-top:0">Composição do custo</h3>
           <table style="width:100%"><tbody>${rows.map(([k,v])=>`<tr><td>${k}</td><td style="text-align:right"><strong>${fmtBRL(v)}</strong></td><td style="text-align:right" class="muted">${r.totalCost>0?fmtNum(v/r.totalCost*100,1):"0,0"}%</td></tr>`).join("")}</tbody></table></div>`;
       }
+
+      const PT12_ITEMS=[
+        ["cte","CT-e emitido e autorizado","Documento fiscal do transporte conferido"],
+        ["mdfe","MDF-e emitido","Manifesto da viagem/veículo conferido"],
+        ["ciot","CIOT / vale-pedágio","Quando aplicável à operação"],
+        ["rntrc","RNTRC válido","Transportador regularizado"],
+        ["seguro","Seguros vigentes","RCTR-C / RC-DC conforme carga e contrato"],
+        ["cnh","CNH + exame toxicológico","Categoria e validade do motorista"],
+        ["veiculo","CRLV, tacógrafo e inspeção","Veículo liberado para rodar"],
+        ["carga","NF-e da carga e lacre","Volumes, peso e amarração conferidos"],
+        ["rota","Rota, pedágios e paradas","Pontos de apoio e hospitais na rota revisados"],
+        ["jornada","Jornada Lei 13.103","Descanso e pausas planejados"],
+      ];
+      function pt12State(){try{return JSON.parse(localStorage.getItem("pt360_checklist_v1"))||{}}catch{return{}}}
+      function pt12Save(v){localStorage.setItem("pt360_checklist_v1",JSON.stringify(v))}
+      function pt12Toggle(id,checked){const v=pt12State();v[id]=!!checked;v.updatedAt=new Date().toISOString();pt12Save(v);renderView()}
+      function pt12Reset(){localStorage.removeItem("pt360_checklist_v1");renderView();toast("Checklist reiniciado.")}
+      function pt12Release(){const v=pt12State();const done=PT12_ITEMS.filter(([id])=>v[id]).length;
+        if(done<PT12_ITEMS.length){toast(`Faltam ${PT12_ITEMS.length-done} itens. Não liberar ainda.`);return}
+        v.releasedAt=new Date().toISOString();pt12Save(v);logAudit("Checklist pré-saída liberado","Compliance");renderView();toast("Viagem liberada no checklist.")}
+      async function pt12AppwriteSave(){
+        const endpoint=document.getElementById("pt12-endpoint").value.trim();
+        const projectId=document.getElementById("pt12-project").value.trim();
+        const databaseId=document.getElementById("pt12-db").value.trim();
+        const empresa=document.getElementById("pt12-empresa").value.trim();
+        localStorage.setItem("pt360_empresa",empresa);
+        window.PT_APPWRITE?.configure({endpoint,projectId,databaseId,collections:{audit_log:"audit_log",checklist:"checklist_pre_saida",alerts_sla:"alerts_sla",geofences:"geofences"}});
+        document.getElementById("pt12-aw-status").textContent="Configuração salva neste navegador. Ainda não prova conexão — use Testar / Entrar.";
+      }
+      async function pt12AppwriteLogin(){
+        const st=document.getElementById("pt12-aw-status");st.textContent="Conectando ao Appwrite…";
+        try{await pt12AppwriteSave();
+          const email=document.getElementById("pt12-email").value.trim();
+          const password=document.getElementById("pt12-password").value;
+          const res=await window.PT_APPWRITE.login(email,password);
+          document.getElementById("pt12-password").value="";
+          st.textContent=res.ok?`Conectado: ${res.user.email}`:"Appwrite não configurado (endpoint + Project ID).";
+        }catch(e){document.getElementById("pt12-password").value="";st.textContent="Não conectou: "+(e.message||e)+" Confira endpoint, Project ID, plataforma Web no Appwrite e usuário criado."}
+      }
+      function renderPreDeparture(el){
+        const v=pt12State();const done=PT12_ITEMS.filter(([id])=>v[id]).length;const pct=Math.round(done/PT12_ITEMS.length*100);
+        let cfg={};try{cfg=JSON.parse(localStorage.getItem("pt360_appwrite_cfg_v1"))||{}}catch{}
+        const empresa=localStorage.getItem("pt360_empresa")||"";
+        el.innerHTML=`
+        <div class="disclaimer">Checklist de conferência operacional — não emite CT-e/MDF-e/CIOT e não substitui contador, seguradora ou fonte oficial ANTT. Appwrite: integração pronta no código; só estará conectado após preencher endpoint/Project ID, cadastrar a plataforma Web no Appwrite e entrar com usuário real.</div>
+        <div class="grid g-4">
+          <div class="kpi-card"><div class="muted">Conferido</div><div class="kpi-val">${done}/${PT12_ITEMS.length}</div><div class="kpi-hint">${pct}% do checklist</div></div>
+          <div class="kpi-card"><div class="muted">Status</div><div class="kpi-val" style="font-size:1.25rem">${done===PT12_ITEMS.length?"PRONTO":"BLOQUEADO"}</div><div class="kpi-hint">${v.releasedAt?"Liberado em "+esc(new Date(v.releasedAt).toLocaleString("pt-BR")):"Liberação só com 100%"}</div></div>
+          <div class="kpi-card"><div class="muted">Empresa</div><div class="kpi-val" style="font-size:1.05rem">${esc(empresa||"Não informada")}</div><div class="kpi-hint">Salva neste navegador</div></div>
+          <div class="kpi-card"><div class="muted">Appwrite</div><div class="kpi-val" style="font-size:1.05rem">${cfg.projectId?"Configurado":"Não conectado"}</div><div class="kpi-hint">Login prova a conexão</div></div>
+        </div>
+        <div class="card"><h3>✅ Documentos e segurança antes de sair</h3>
+          <div style="height:10px;background:#ffffff22;border-radius:99px;overflow:hidden;margin:12px 0"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6)"></div></div>
+          ${PT12_ITEMS.map(([id,t,d])=>`<label class="pt12-item" style="display:flex!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:12px;align-items:center;padding:12px;border:1px solid #ffffff22;border-radius:14px;margin:8px 0;cursor:pointer"><input type="checkbox" ${v[id]?"checked":""} onchange="pt12Toggle('${id}',this.checked)" style="width:22px;height:22px;accent-color:#06b6d4"><span><strong>${t}</strong><br><span class="muted">${d}</span></span></label>`).join("")}
+          <div class="row" style="margin-top:14px"><button class="action" onclick="pt12Release()">Liberar viagem</button><button class="secondary" onclick="pt12Reset()">Reiniciar checklist</button><button class="secondary" onclick="window.print()">Imprimir / PDF</button></div>
+        </div>
+        <div class="card"><h3>🔐 Appwrite — login, empresa e banco (pronto para conectar)</h3>
+          <p class="muted">No Appwrite: adicione plataforma Web com o domínio do site, crie o usuário, o banco e as coleções <b>audit_log</b> e <b>checklist_pre_saida</b>. Senha nunca é salva aqui.</p>
+          <div class="form-grid">
+            <label>Empresa <input id="pt12-empresa" value="${esc(empresa)}" placeholder="Nome da transportadora"></label>
+            <label>Endpoint <input id="pt12-endpoint" value="${esc(cfg.endpoint||"")}" placeholder="https://cloud.appwrite.io/v1"></label>
+            <label>Project ID <input id="pt12-project" value="${esc(cfg.projectId||"")}" placeholder="ID do projeto PrimeTrack 360"></label>
+            <label>Database ID <input id="pt12-db" value="${esc(cfg.databaseId||"")}" placeholder="ID do banco"></label>
+            <label>E-mail <input id="pt12-email" type="email" autocomplete="username" placeholder="usuario@empresa.com.br"></label>
+            <label>Senha <input id="pt12-password" type="password" autocomplete="current-password" placeholder="Não fica salva"></label>
+          </div>
+          <div class="row" style="margin-top:14px"><button class="secondary" onclick="pt12AppwriteSave()">Salvar configuração</button><button class="action" onclick="pt12AppwriteLogin()">Entrar / Testar conexão</button></div>
+          <p id="pt12-aw-status" class="muted" style="margin-top:10px">${cfg.projectId?"Configuração encontrada neste navegador. Entre para provar a conexão.":"Aguardando endpoint e Project ID do Appwrite."}</p>
+        </div>`;
+      }
+
+
       function renderTripDre(el){
         if(!state.tripDre) state.tripDre=deepClone(DEFAULT_STATE.tripDre);
         if(!Array.isArray(state.tripClosures)) state.tripClosures=[];
@@ -4160,6 +4242,7 @@
         toast("Dados padrão restaurados.");
       }
 
+      const _m=parseInt(new URLSearchParams(location.search).get('module')); if(MODULES.some(x=>x.id===_m)) state.activeModule=_m;
       renderNav();
       renderView();
     </script>
@@ -5064,6 +5147,7 @@ const KB=[
 {id:8,k:"manutencao documento vencimento odometro revisao pneu placa",t:"Módulo 8 — Manutenção & Documentação: odômetro, vida útil de componentes e vencimentos legais por placa."},
 {id:9,k:"jornada lei 13103 motorista descanso pausa direcao 5h30",t:"Módulo 9 — Jornada Lei 13.103: acompanha limite de 5h30 de direção contínua, pausas e descanso de 11h."},
 {id:10,k:"copiloto whatsapp resumo mensagem cliente disparo",t:"Módulo 10 — Copiloto & WhatsApp: monta resumo da frota/veículo/cotação e abre o WhatsApp em 1 clique. Confira o número antes de enviar."},
+{id:12,k:"checklist pre saida documentos cte mdfe ciot rntrc seguro cnh appwrite login empresa banco",t:"Módulo 12 — Checklist Pré-Saída & Appwrite: confira CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada. Só libera com 100%. Na mesma tela fica a integração Appwrite pronta: empresa, endpoint, Project ID, banco, e-mail e senha para testar a conexão real."},
 {id:11,k:"dre fechamento lucro margem frete minimo equilibrio viagem custo aprovar recusar",t:"Módulo 11 — Fechamento & DRE da Viagem: informe frete, km carregado/vazio, diesel, pedágio, motorista, manutenção, pneus, seguro, imposto e estadia. Ele mostra custo/km, margem, frete mínimo de equilíbrio e veredito APROVAR, REVISAR ou RECUSAR."},
 {id:1,k:"alerta sla auditoria geocerca cerca eta fase",t:"Abaixo dos módulos ficam Fase 2 (Alertas SLA & Auditoria) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico), para testar alertas, exportar CSV e simular entrada em zona de risco."},
 {id:1,k:"backup exportar importar json pdf imprimir resetar salvar dados",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Hoje os dados ficam neste navegador; login/Appwrite ainda não estão conectados."},
@@ -5100,7 +5184,7 @@ window.pt360StartTour=startTour;
 document.getElementById("pt360-next").onclick=()=>{if(cur<steps.length-1){cur++;show()}else end()};
 document.getElementById("pt360-prev").onclick=()=>{if(cur>0){cur--;show()}};
 document.getElementById("pt360-skip").onclick=end;
-let done=false;try{done=localStorage.getItem("pt360_tour_done")==="1"}catch(e){}
+let done=new URLSearchParams(location.search).has("notour");try{done=done||localStorage.getItem("pt360_tour_done")==="1"}catch(e){}
 if(!done)setTimeout(()=>startTour(),900);
 })();
 </script>
