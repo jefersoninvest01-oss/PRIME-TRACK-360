@@ -1,0 +1,4450 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PrimeTrack 360 — Control Tower</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link
+      href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <style>
+      :root {
+        --bg: #050912;
+        --panel: rgba(11, 19, 34, 0.92);
+        --panel-2: #14223b;
+        --border: #1e3357;
+        --text: #edf3ff;
+        --muted: #b3c4e2;
+        --accent: #22d3ee;
+        --accent-2: #a78bfa;
+        --grad: linear-gradient(135deg,#22d3ee,#818cf8 55%,#e879f9);
+        --ok: #22c55e;
+        --warn: #f59e0b;
+        --crit: #ef4444;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          Inter,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: radial-gradient(
+          circle at top right,
+          #0b1931 0%,
+          var(--bg) 55%
+        );
+        color: var(--text);
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        min-height: 100vh;
+      }
+      aside {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        background: linear-gradient(180deg, #0d1730 0%, #070d19 100%);
+        border-right: 1px solid var(--border);
+        padding: 20px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 1.24rem;
+        letter-spacing: 0.3px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .brand-sub {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--accent);
+        display: block;
+        margin-top: 3px;
+        letter-spacing: 0.9px;
+        text-transform: uppercase;
+      }
+      .badge {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.15);
+        color: var(--accent);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+      }
+      #nav {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .nav-group-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #93a9cf;
+        padding: 10px 8px 2px 8px;
+      }
+      .nav-group-label:first-child {
+        padding-top: 2px;
+      }
+      .nav-btn {
+        width: 100%;
+        text-align: left;
+        background: rgba(20, 34, 59, 0.38);
+        color: var(--muted);
+        border: 1px solid transparent;
+        padding: 11px 13px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 0.92rem;
+        line-height: 1.3;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        transition: all 0.16s ease;
+      }
+      .nav-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 25px;
+        height: 25px;
+        border-radius: 7px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        background: rgba(30, 51, 87, 0.75);
+        color: #a9bde0;
+      }
+      .nav-btn:hover {
+        background: var(--panel-2);
+        color: var(--text);
+        border-color: rgba(56, 189, 248, 0.28);
+        transform: translateX(2px);
+      }
+      .nav-btn:hover .nav-num {
+        background: rgba(56, 189, 248, 0.2);
+        color: var(--accent);
+      }
+      .nav-btn.active {
+        background: linear-gradient(
+          90deg,
+          rgba(56, 189, 248, 0.18) 0%,
+          rgba(20, 34, 59, 0.96) 100%
+        );
+        color: #ffffff;
+        border-color: var(--accent);
+        font-weight: 600;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+      }
+      .nav-btn.active .nav-num {
+        background: var(--accent);
+        color: #04101c;
+      }
+      main {
+        padding: 20px 24px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        max-width: 1760px;
+        width: 100%;
+      }
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--panel);
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        padding: 14px 20px;
+        border-radius: 14px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      }
+      .mode-box {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        padding: 6px 12px;
+        border-radius: 8px;
+      }
+      .mode-box label {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.82rem;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .mode-box select {
+        padding: 5px 8px;
+        font-size: 0.84rem;
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+      }
+      .g-2 {
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      }
+      .g-3 {
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      }
+      .g-4 {
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      }
+      .card {
+        background: var(--panel);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px 20px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+      }
+      .card h3 {
+        margin: 0 0 12px 0;
+        font-size: 1.04rem;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        color: #f3f7ff;
+      }
+      .kpi-card {
+        background: linear-gradient(
+          180deg,
+          rgba(20, 34, 59, 0.72) 0%,
+          rgba(11, 19, 34, 0.98) 100%
+        );
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .kpi-card.active-cycle {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+      }
+      .kpi-card.crit-border {
+        border-color: rgba(239, 68, 68, 0.55);
+      }
+      .kpi-card.warn-border {
+        border-color: rgba(245, 158, 11, 0.5);
+      }
+      .load-card {
+        background: linear-gradient(
+          180deg,
+          rgba(20, 34, 59, 0.72) 0%,
+          rgba(11, 19, 34, 0.96) 100%
+        );
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .load-card.contracted {
+        border-color: rgba(34, 197, 94, 0.55);
+      }
+      .kpi-val {
+        font-size: 1.42rem;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+      .kpi-hint {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .disclaimer {
+        font-size: 0.82rem;
+        color: var(--muted);
+        background: rgba(56, 189, 248, 0.07);
+        border-left: 3px solid var(--accent);
+        padding: 10px 14px;
+        border-radius: 8px;
+        line-height: 1.48;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+      }
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 12px;
+        align-items: end;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 0.8rem;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      input,
+      select,
+      textarea {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 9px 11px;
+        font-size: 0.88rem;
+        width: 100%;
+      }
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
+      button.action {
+        background: var(--grad);
+        color: #04101c;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 15px;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          transform 0.14s ease,
+          opacity 0.14s ease;
+      }
+      button.action:hover {
+        opacity: 0.95;
+        transform: translateY(-1px);
+      }
+      button.secondary {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font-size: 0.84rem;
+        transition: all 0.14s ease;
+      }
+      button.secondary:hover,
+      button.secondary.active-tool {
+        border-color: var(--accent);
+        background: rgba(56, 189, 248, 0.16);
+        color: #fff;
+      }
+      button.mini-btn {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 5px 9px;
+        font-size: 0.78rem;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button.mini-btn:hover {
+        border-color: var(--accent);
+        color: #fff;
+      }
+      button.mini-accent {
+        background: rgba(56, 189, 248, 0.16);
+        color: var(--accent);
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        border-radius: 6px;
+        padding: 5px 9px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button.danger {
+        background: rgba(239, 68, 68, 0.18);
+        color: #fca5a5;
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.mini-danger {
+        background: rgba(239, 68, 68, 0.14);
+        color: #fca5a5;
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        border-radius: 6px;
+        padding: 5px 8px;
+        font-size: 0.76rem;
+        cursor: pointer;
+      }
+
+      /* Mapa 3D Executivo */
+      .map-stage-wrap {
+        position: relative;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+        background: #040811;
+      }
+      .map-stage-wrap.expanded-map {
+        position: fixed;
+        inset: 14px;
+        z-index: 9000;
+        border-radius: 16px;
+      }
+      .map-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 14px;
+        background: rgba(8, 15, 28, 0.94);
+        border-bottom: 1px solid var(--border);
+      }
+      .map-live-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #86efac;
+        background: rgba(34, 197, 94, 0.12);
+        border: 1px solid rgba(34, 197, 94, 0.35);
+        padding: 5px 10px;
+        border-radius: 999px;
+      }
+      .live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 10px #22c55e;
+      }
+      #map {
+        height: 66vh;
+        min-height: 560px;
+        width: 100%;
+      }
+      .map-stage-wrap.expanded-map #map {
+        height: calc(100vh - 82px);
+        min-height: 420px;
+      }
+      .fleet-pin-3d {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 900;
+        color: #04101c;
+        background: #38bdf8;
+        border: 2px solid #ffffff;
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.85);
+        cursor: pointer;
+      }
+      .fleet-pin-3d.alert-pin {
+        background: #ef4444;
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.95);
+      }
+      .fleet-pin-3d.unload-pin {
+        background: #f59e0b;
+        box-shadow: 0 0 16px rgba(245, 158, 11, 0.85);
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.86rem;
+      }
+      th {
+        border-bottom: 1px solid var(--border);
+        padding: 10px 10px;
+        text-align: left;
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      td {
+        border-bottom: 1px solid rgba(30, 51, 87, 0.65);
+        padding: 11px 10px;
+        text-align: left;
+        vertical-align: middle;
+      }
+      tbody tr:hover {
+        background: rgba(20, 34, 59, 0.45);
+      }
+      .pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        display: inline-block;
+        white-space: nowrap;
+      }
+      .ok {
+        background: rgba(34, 197, 94, 0.15);
+        color: #86efac;
+      }
+      .warn {
+        background: rgba(245, 158, 11, 0.16);
+        color: #fcd34d;
+      }
+      .crit {
+        background: rgba(239, 68, 68, 0.18);
+        color: #fca5a5;
+      }
+      .info-pill {
+        background: rgba(56, 189, 248, 0.14);
+        color: #7dd3fc;
+      }
+      .sphere-card {
+        background: rgba(20, 34, 59, 0.55);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sphere-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(30, 51, 87, 0.8);
+      }
+      .bar-track {
+        background: var(--panel-2);
+        height: 9px;
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 5px;
+      }
+      .bar-fill {
+        height: 100%;
+        background: var(--accent);
+        transition: width 0.25s ease;
+      }
+      .bar-fill.ok-fill {
+        background: var(--ok);
+      }
+      .bar-fill.warn-fill {
+        background: var(--warn);
+      }
+      .bar-fill.crit-fill {
+        background: var(--crit);
+      }
+      .action-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .toast-box {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 9999;
+      }
+      .toast {
+        background: var(--panel-2);
+        border: 1px solid var(--accent);
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .demo-seal{position:fixed;left:14px;bottom:14px;z-index:9998;background:rgba(5,9,18,.92);border:1px solid var(--accent);color:#e0f2fe;padding:7px 12px;border-radius:999px;font-size:.76rem;font-weight:700}
+      .demo-foot{color:var(--muted);font-size:.8rem;line-height:1.5;border-top:1px solid var(--border);padding-top:12px}
+      @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+      @media (max-width: 960px) {
+        body {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          position: static;
+          height: auto;
+          overflow: visible;
+          flex-direction: column;
+          padding: 14px;
+        }
+        main{padding:14px 12px 28px}
+        .g-2,.g-3,.g-4{grid-template-columns:1fr}
+        #nav {
+          flex-direction: row;
+          overflow-x: auto;
+          gap: 8px;
+          padding-bottom: 4px;
+        }
+        .nav-group-label {
+          display: none;
+        }
+        .nav-btn {
+          white-space: nowrap;
+          width: auto;
+          padding: 10px 12px;
+        }
+        #map {
+          height: 56vh;
+          min-height: 400px;
+        }
+      }
+      @media print {
+        aside,
+        .topbar button,
+        .mode-box,
+        .no-print {
+          display: none !important;
+        }
+        body {
+          background: #fff;
+          color: #000;
+          grid-template-columns: 1fr;
+        }
+        .card,
+        .load-card,
+        .kpi-card,
+        .sphere-card {
+          border-color: #ccc;
+          background: #fff;
+          color: #000;
+        }
+        .disclaimer {
+          border-color: #666;
+          background: #f5f5f5;
+          color: #222;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <div>
+          PrimeTrack 360
+          <span class="brand-sub">Executive Control Tower</span>
+        </div>
+        <span class="badge" id="mode-badge">2027</span>
+      </div>
+      <nav id="nav"></nav>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <strong id="view-title" style="font-size: 1.08rem"
+            >1. Torre de Controle 3D & Mapa Satélite</strong
+          >
+          <div class="muted" id="view-sub">
+            Telemetria simulada, mapa 3D, roteirização OSRM e conformidade
+            operacional
+          </div>
+        </div>
+
+        <div class="mode-box">
+          <label for="global-mode">
+            Modo / Ciclo:
+            <select id="global-mode" onchange="changeGlobalMode(this.value)">
+              <option value="2027">Operação 2027 (CBS / IBS)</option>
+              <option value="pre2027">Simulação Pré-2027 / Comparativo</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row" style="margin: 0">
+          <button class="secondary" onclick="exportBackup()">
+            Exportar JSON
+          </button>
+          <button
+            class="secondary"
+            onclick="document.getElementById('import-file').click()"
+          >
+            Restaurar JSON
+          </button>
+          <input
+            type="file"
+            id="import-file"
+            accept=".json"
+            style="display: none"
+            onchange="importBackup(event)"
+          />
+          <button class="secondary" onclick="window.print()">
+            Gerar PDF / Imprimir
+          </button>
+          <button class="danger" onclick="resetDefaultState()">
+            Resetar Padrão
+          </button>
+        </div>
+      </div>
+
+      <section id="app-content"></section>
+      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota, telemetria, bloqueio, cerca eletrônica e alertas são simulados neste navegador (localStorage), sem rastreador real conectado. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
+    </main>
+
+    <div class="demo-seal">Protótipo demonstrativo • Soluções Digitais Dev1</div>
+    <div class="toast-box" id="toasts"></div>
+
+    <script>
+      const STORAGE_KEY = "primetrack360_unified_v2";
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+      const CITY_COORDS = {
+        "Salvador/BA": [-12.9714, -38.5014],
+        "São Paulo/SP": [-23.5505, -46.6333],
+        "Belo Horizonte/MG": [-19.9167, -43.9345],
+        "Curitiba/PR": [-25.4284, -49.2733],
+        "Brasília/DF": [-15.7942, -47.8822],
+        "Rio de Janeiro/RJ": [-22.9068, -43.1729],
+        "Campinas/SP": [-22.9099, -47.0626],
+        "Goiânia/GO": [-16.6869, -49.2648],
+        "Recife/PE": [-8.0476, -34.877],
+        "Porto Alegre/RS": [-30.0346, -51.2177],
+      };
+
+      const MAP_TILES = {
+        satellite: {
+          label: "Satélite Real",
+          url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          attr: "&copy; Esri Satélite",
+          maxzoom: 18,
+        },
+        dark: {
+          label: "Escuro Tático",
+          url: "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+          attr: "&copy; CartoDB Dark",
+          maxzoom: 19,
+        },
+        topo: {
+          label: "Relevo",
+          url: "https://tile.opentopomap.org/{z}/{x}/{y}.png",
+          attr: "&copy; OpenTopoMap",
+          maxzoom: 17,
+        },
+        osm: {
+          label: "Mapa Padrão",
+          url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+          attr: "&copy; OpenStreetMap",
+          maxzoom: 19,
+        },
+      };
+
+      function deepClone(obj) {
+        if (typeof structuredClone === "function") return structuredClone(obj);
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function bankRound(value, decimals = 2) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return 0;
+        const factor = Math.pow(10, decimals);
+        const scaled = n * factor;
+        const floor = Math.floor(scaled);
+        const diff = scaled - floor;
+        if (Math.abs(diff - 0.5) < 1e-9) {
+          return (floor % 2 === 0 ? floor : floor + 1) / factor;
+        }
+        return Math.round(scaled) / factor;
+      }
+
+      function fmtBRL(v) {
+        return bankRound(v, 2).toLocaleString("pt-BR", {
+          style: "currency",
+          currency: "BRL",
+        });
+      }
+
+      function fmtNum(v, d = 2) {
+        return bankRound(v, d).toLocaleString("pt-BR", {
+          minimumFractionDigits: d,
+          maximumFractionDigits: d,
+        });
+      }
+
+      function positiveNum(val, fallback = 0) {
+        const n = Number(String(val).replace(",", "."));
+        return Number.isFinite(n) && n >= 0 ? n : fallback;
+      }
+
+      const DEFAULT_STATE = {
+        systemMode: "2027",
+        activeModule: 1,
+        selectedVehicleId: "V1",
+        selectedLoadId: "C1",
+        mapLayerKey: "satellite",
+        mapPitch3D: 54,
+        mapBearing: -10,
+        liveTracking: true,
+        wmsFilters: {
+          query: "",
+          category: "ALL",
+          status: "ALL",
+        },
+        taxConfig: {
+          regime: "real_2027",
+          opScope: "inter",
+          freight: 12000,
+          opCost: 4800,
+          fuelCreditBase: 2600,
+          maintCreditBase: 1400,
+          tollCreditBase: 620,
+          cbs2027Rate: 10.4,
+          ibsEst2027Rate: 0.05,
+          ibsMun2027Rate: 0.05,
+          pisCofinsPreRate: 9.25,
+          icmsRate: 12.0,
+          issRate: 0.0,
+        },
+        sharedTrip: {
+          originName: "Salvador/BA",
+          destName: "São Paulo/SP",
+          originLat: -12.9714,
+          originLon: -38.5014,
+          destLat: -23.5505,
+          destLon: -46.6333,
+          distanceKm: 1962,
+          durationHours: 26.5,
+          lastFreight: 12000,
+          lastNetMargin: 0,
+        },
+        fleet: [
+          {
+            id: "V1",
+            plate: "PTK-4A21",
+            driver: "Carlos Mendes",
+            origin: [-12.9714, -38.5014],
+            dest: [-23.5505, -46.6333],
+            originName: "Salvador/BA",
+            destName: "São Paulo/SP",
+            status: "Em Trânsito",
+            sats: 28,
+            fuelPct: 74,
+            locked: false,
+            geofence: true,
+            continuousHours: 3.8,
+            odometer: 148200,
+            progress: 0.25,
+          },
+          {
+            id: "V2",
+            plate: "BRA-9D18",
+            driver: "Rafael Souza",
+            origin: [-19.9167, -43.9345],
+            dest: [-25.4284, -49.2733],
+            originName: "Belo Horizonte/MG",
+            destName: "Curitiba/PR",
+            status: "Descarregando",
+            sats: 24,
+            fuelPct: 49,
+            locked: false,
+            geofence: true,
+            continuousHours: 5.4,
+            odometer: 210500,
+            progress: 0.65,
+          },
+          {
+            id: "V3",
+            plate: "SUL-7E52",
+            driver: "Marcos Lima",
+            origin: [-23.5505, -46.6333],
+            dest: [-15.7942, -47.8822],
+            originName: "São Paulo/SP",
+            destName: "Brasília/DF",
+            status: "Alerta de Rota",
+            sats: 19,
+            fuelPct: 61,
+            locked: false,
+            geofence: false,
+            continuousHours: 1.5,
+            odometer: 96400,
+            progress: 0.45,
+          },
+        ],
+        returnLoads: [
+          {
+            id: "C1",
+            isSample: true,
+            company: "Modelo — Sul Logística & Indústria",
+            docRef: "Ref. Interna #104",
+            contactName: "Coordenação de Expedição",
+            phone: "5541999990001",
+            region: "Sul / Sudeste",
+            origin: "Curitiba/PR",
+            dest: "Campinas/SP",
+            cargoType: "Bobinas / Industrial (18t)",
+            axles: 6,
+            radiusKm: 42,
+            freight: 6800,
+            diesel: 1750,
+            toll: 620,
+            boundVehicle: null,
+            contractSigned: false,
+            contractCode: "CTR-2027-0104",
+            contractTerms:
+              "Coleta mediante emissão de CT-e/MDF-e, rastreamento GNSS ativo, cumprimento da Lei 13.103 e observância do piso mínimo ANTT. Pagamento conforme acordo comercial entre as partes.",
+          },
+          {
+            id: "C2",
+            isSample: true,
+            company: "Modelo — Sudeste Distribuidora",
+            docRef: "Ref. Interna #208",
+            contactName: "Mesa de Fretes",
+            phone: "5511999990002",
+            region: "Sudeste",
+            origin: "São Paulo/SP",
+            dest: "Rio de Janeiro/RJ",
+            cargoType: "Carga Geral Paletizada (14t)",
+            axles: 5,
+            radiusKm: 68,
+            freight: 4400,
+            diesel: 980,
+            toll: 340,
+            boundVehicle: null,
+            contractSigned: false,
+            contractCode: "CTR-2027-0208",
+            contractTerms:
+              "Janela de carregamento agendada, lacre numerado, conferência de avarias na descarga e comprovação de entrega digital.",
+          },
+          {
+            id: "C3",
+            isSample: true,
+            company: "Modelo — Centro-Oeste Agro & Cargas",
+            docRef: "Ref. Interna #312",
+            contactName: "Gestão de Retorno",
+            phone: "5561999990003",
+            region: "Centro-Oeste / Nordeste",
+            origin: "Brasília/DF",
+            dest: "Salvador/BA",
+            cargoType: "Secos / Embalados (24t)",
+            axles: 7,
+            radiusKm: 85,
+            freight: 11200,
+            diesel: 3400,
+            toll: 510,
+            boundVehicle: null,
+            contractSigned: false,
+            contractCode: "CTR-2027-0312",
+            contractTerms:
+              "Monitoramento contínuo de jornada do motorista, parada obrigatória em pontos homologados e emissão de documento fiscal conforme regime vigente.",
+          },
+        ],
+        inventory: [
+          {
+            id: "I1",
+            sku: "COMB-S10",
+            name: "Diesel S10 Aditivado",
+            category: "Combustível",
+            unit: "L",
+            qty: 4200,
+            dailyBurn: 1100,
+            minStock: 6000,
+            unitCost: 6.19,
+          },
+          {
+            id: "I2",
+            sku: "PNEU-295",
+            name: "Pneu Radial 295/80 R22.5",
+            category: "Pneus",
+            unit: "un",
+            qty: 18,
+            dailyBurn: 4,
+            minStock: 24,
+            unitCost: 2450.0,
+          },
+          {
+            id: "I3",
+            sku: "FILT-COMB",
+            name: "Filtro Separador de Combustível",
+            category: "Filtros & Óleos",
+            unit: "un",
+            qty: 45,
+            dailyBurn: 3,
+            minStock: 20,
+            unitCost: 138.5,
+          },
+          {
+            id: "I4",
+            sku: "PAST-FR22",
+            name: "Jogo Pastilha de Freio Pesado",
+            category: "Freios",
+            unit: "jg",
+            qty: 9,
+            dailyBurn: 1.5,
+            minStock: 10,
+            unitCost: 680.0,
+          },
+        ],
+        auditLog: [
+          {
+            time: new Date().toLocaleTimeString("pt-BR"),
+            actor: "Sistema",
+            action:
+              "Inicialização PrimeTrack 360 Executive Control Tower (3D GNSS, WMS e Fiscal 2027)",
+          },
+        ],
+        clientPhone: "5571999999999",
+        clientName: "Logística Atlântico",
+      };
+
+      function normalizeReturnLoad(c, idx = 0) {
+        const fallbackRoute = c.route || "Trecho a definir";
+        const parts = fallbackRoute.split("->").map((s) => s.trim());
+        return {
+          id: c.id || "C" + (idx + 1),
+          isSample: Boolean(c.isSample),
+          company: c.company || "Oferta de Retorno (Atualizar Empresa)",
+          docRef: c.docRef || "Cadastro Operacional",
+          contactName: c.contactName || "Coordenação de Fretes",
+          phone: c.phone || "5511999990000",
+          region: c.region || fallbackRoute,
+          origin: c.origin || parts[0] || fallbackRoute,
+          dest: c.dest || parts[1] || "Destino a definir",
+          cargoType: c.cargoType || "Carga Geral",
+          axles: c.axles || 6,
+          radiusKm: positiveNum(c.radiusKm, 50),
+          freight: positiveNum(c.freight, 0),
+          diesel: positiveNum(c.diesel, 0),
+          toll: positiveNum(c.toll, 0),
+          boundVehicle: c.boundVehicle || null,
+          contractSigned: Boolean(c.contractSigned),
+          contractCode: c.contractCode || `CTR-2027-00${idx + 1}`,
+          contractTerms:
+            c.contractTerms ||
+            "Coleta mediante emissão de CT-e/MDF-e, rastreamento GNSS ativo, cumprimento da Lei 13.103 e observância do piso mínimo ANTT.",
+        };
+      }
+
+      function normalizeInventoryItem(item, idx = 0) {
+        const dailyBurn = Math.max(0.1, positiveNum(item.dailyBurn, 1));
+        return {
+          id: item.id || "I" + (idx + 1),
+          sku: item.sku || `SKU-00${idx + 1}`,
+          name: item.name || "Item de Almoxarifado",
+          category: item.category || "Geral",
+          unit: item.unit || "un",
+          qty: positiveNum(item.qty, 0),
+          dailyBurn,
+          minStock: positiveNum(item.minStock, bankRound(dailyBurn * 7, 0)),
+          unitCost: positiveNum(item.unitCost, 0),
+        };
+      }
+
+      let state = loadState();
+      let map3D = null;
+      let mapMarkers3D = [];
+      let liveInterval = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return deepClone(DEFAULT_STATE);
+          const parsed = JSON.parse(raw);
+          const merged = {
+            ...deepClone(DEFAULT_STATE),
+            ...parsed,
+            wmsFilters: {
+              ...deepClone(DEFAULT_STATE.wmsFilters),
+              ...(parsed.wmsFilters || {}),
+            },
+            taxConfig: {
+              ...deepClone(DEFAULT_STATE.taxConfig),
+              ...(parsed.taxConfig || {}),
+            },
+            sharedTrip: {
+              ...deepClone(DEFAULT_STATE.sharedTrip),
+              ...(parsed.sharedTrip || {}),
+            },
+          };
+          merged.fleet =
+            Array.isArray(parsed.fleet) && parsed.fleet.length
+              ? parsed.fleet.map((v, idx) => ({
+                  progress:
+                    typeof v.progress === "number"
+                      ? v.progress
+                      : (idx * 0.28 + 0.15) % 0.85,
+                  ...v,
+                }))
+              : deepClone(DEFAULT_STATE.fleet);
+          merged.returnLoads =
+            Array.isArray(parsed.returnLoads) && parsed.returnLoads.length
+              ? parsed.returnLoads.map((item, i) =>
+                  normalizeReturnLoad(item, i),
+                )
+              : deepClone(DEFAULT_STATE.returnLoads);
+          merged.inventory =
+            Array.isArray(parsed.inventory) && parsed.inventory.length
+              ? parsed.inventory.map((item, i) =>
+                  normalizeInventoryItem(item, i),
+                )
+              : deepClone(DEFAULT_STATE.inventory);
+          merged.auditLog =
+            Array.isArray(parsed.auditLog) && parsed.auditLog.length
+              ? parsed.auditLog
+              : deepClone(DEFAULT_STATE.auditLog);
+          return merged;
+        } catch {
+          return deepClone(DEFAULT_STATE);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          toast("Falha ao salvar no navegador: " + e.message);
+        }
+      }
+
+      function logAudit(action, actor = "Operador") {
+        state.auditLog.unshift({
+          time: new Date().toLocaleTimeString("pt-BR"),
+          actor,
+          action,
+        });
+        state.auditLog = state.auditLog.slice(0, 50);
+        saveState();
+      }
+
+      function toast(msg) {
+        const box = document.getElementById("toasts");
+        if (!box) return;
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 3600);
+      }
+
+      function getSelectedVehicle() {
+        return (
+          state.fleet.find((v) => v.id === state.selectedVehicleId) ||
+          state.fleet[0]
+        );
+      }
+
+      function selectVehicle(id) {
+        state.selectedVehicleId = id;
+        saveState();
+        renderView();
+      }
+
+      function syncModeUI() {
+        const is2027 = state.systemMode === "2027";
+        const sel = document.getElementById("global-mode");
+        const badge = document.getElementById("mode-badge");
+        if (sel) sel.value = state.systemMode;
+        if (badge) badge.textContent = is2027 ? "2027" : "PRÉ-2027";
+      }
+
+      function changeGlobalMode(newMode) {
+        if (newMode !== "2027" && newMode !== "pre2027") return;
+        state.systemMode = newMode;
+        logAudit(
+          `Modo alterado para ${newMode === "2027" ? "Operação 2027 (CBS/IBS)" : "Simulação Pré-2027 / Comparativo"}`,
+          "Modo",
+        );
+        syncModeUI();
+        renderView();
+        toast(
+          newMode === "2027"
+            ? "Modo Operação 2027 ativado."
+            : "Modo Simulação Pré-2027 ativado.",
+        );
+      }
+
+      const MODULES = [
+        {
+          id: 1,
+          num: "01",
+          group: "Operação & Frota",
+          label: "Torre de Controle 3D & GNSS",
+          title: "1. Torre de Controle 3D & Mapa Satélite",
+          sub: "Mapa 3D ao vivo, satélite/camadas, cadastro de frota, roteirização OSRM e auditoria",
+        },
+        {
+          id: 2,
+          num: "02",
+          group: "Operação & Frota",
+          label: "Radar Zero Caminhão Vazio",
+          title: "2. Radar Zero Caminhão Vazio",
+          sub: "Ofertas de carga por região/raio, empresa ofertante, contato e contrato",
+        },
+        {
+          id: 3,
+          num: "03",
+          group: "Operação & Frota",
+          label: "Estoque & Giro (WMS)",
+          title: "3. Estoque & Giro (WMS)",
+          sub: "Giro diário, capital imobilizado, requisição por placa e alerta de ruptura ≤ 5 dias",
+        },
+        {
+          id: 4,
+          num: "04",
+          group: "Financeiro & Fiscal",
+          label: "Fiscal & Reforma Tributária",
+          title: "4. Fiscal & Reforma Tributária (Pré-2027 vs. 2027)",
+          sub: "Comparativo lado a lado nas esferas Federal (CBS), Estadual (ICMS/IBS) e Municipal (ISS/IBS)",
+        },
+        {
+          id: 5,
+          num: "05",
+          group: "Financeiro & Fiscal",
+          label: "Roteirizador & Diesel S10",
+          title: "5. Roteirizador & Diesel S10",
+          sub: "Consumo exato integrado à distância da rota, pedágio e custo/km",
+        },
+        {
+          id: 7,
+          num: "07",
+          group: "Financeiro & Fiscal",
+          label: "Piso Mínimo ANTT",
+          title: "7. Piso Mínimo ANTT",
+          sub: "Coeficiente por km + carga/descarga (3 a 9 eixos) com bloqueio de prejuízo",
+        },
+        {
+          id: 6,
+          num: "06",
+          group: "Segurança, Compliance & IA",
+          label: "Escudo Anti-Sinistro",
+          title: "6. Escudo Anti-Sinistro",
+          sub: "Bloqueio simulado, cerca eletrônica e detecção de jammer por veículo",
+        },
+        {
+          id: 8,
+          num: "08",
+          group: "Segurança, Compliance & IA",
+          label: "Manutenção & Documentação",
+          title: "8. Manutenção & Documentação",
+          sub: "Odômetro, vida útil de componentes e vencimentos legais por placa",
+        },
+        {
+          id: 9,
+          num: "09",
+          group: "Segurança, Compliance & IA",
+          label: "Jornada — Lei 13.103",
+          title: "9. Jornada — Lei 13.103",
+          sub: "Limite de 5h30 de direção contínua, pausas e descanso de 11h",
+        },
+        {
+          id: 10,
+          num: "10",
+          group: "Segurança, Compliance & IA",
+          label: "Copiloto IA & WhatsApp",
+          title: "10. Copiloto IA & WhatsApp",
+          sub: "Resumo contextual (frota, veículo ou cotação) e disparo em 1 clique",
+        },
+      ];
+
+      function renderNav() {
+        const nav = document.getElementById("nav");
+        if (!nav) return;
+        const sorted = [...MODULES].sort((a, b) => a.id - b.id);
+        const groups = [
+          { name: "Operação & Frota", ids: [1, 2, 3] },
+          { name: "Financeiro & Fiscal", ids: [4, 5, 7] },
+          { name: "Segurança, Compliance & IA", ids: [6, 8, 9, 10] },
+        ];
+
+        nav.innerHTML = groups
+          .map((g) => {
+            const itemsHtml = g.ids
+              .map((id) => {
+                const m = sorted.find((x) => x.id === id);
+                return `
+            <button class="nav-btn ${state.activeModule === m.id ? "active" : ""}" onclick="selectModule(${m.id})">
+              <span class="nav-num">${m.num}</span>
+              <span>${m.label}</span>
+            </button>
+          `;
+              })
+              .join("");
+            return `<div class="nav-group-label">${g.name}</div>${itemsHtml}`;
+          })
+          .join("");
+
+        const cur =
+          sorted.find((m) => m.id === state.activeModule) || sorted[0];
+        document.getElementById("view-title").textContent = cur.title;
+        document.getElementById("view-sub").textContent = cur.sub;
+        syncModeUI();
+      }
+
+      function selectModule(id) {
+        state.activeModule = id;
+        saveState();
+        renderNav();
+        renderView();
+      }
+
+      function cleanupMap() {
+        if (liveInterval) {
+          clearInterval(liveInterval);
+          liveInterval = null;
+        }
+        mapMarkers3D.forEach((m) => m.remove());
+        mapMarkers3D = [];
+        if (map3D) {
+          map3D.remove();
+          map3D = null;
+        }
+      }
+
+      function renderView() {
+        const el = document.getElementById("app-content");
+        if (!el) return;
+        cleanupMap();
+
+        switch (state.activeModule) {
+          case 1:
+            return renderTower(el);
+          case 2:
+            return renderReturnRadar(el);
+          case 3:
+            return renderInventory(el);
+          case 4:
+            return renderTaxSim(el);
+          case 5:
+            return renderRouterDiesel(el);
+          case 6:
+            return renderAntiTheft(el);
+          case 7:
+            return renderAntt(el);
+          case 8:
+            return renderMaintenance(el);
+          case 9:
+            return renderLaborLaw(el);
+          case 10:
+            return renderCopilot(el);
+          default:
+            return renderTower(el);
+        }
+      }
+
+      function renderTower(el) {
+        const activeCount = state.fleet.filter(
+          (f) => f.status === "Em Trânsito",
+        ).length;
+        const alertCount = state.fleet.filter(
+          (f) => f.status !== "Em Trânsito" && f.status !== "Descarregando",
+        ).length;
+        const t = state.sharedTrip;
+        const cityOptions = Object.keys(CITY_COORDS)
+          .map((c) => `<option value="${c}">${c}</option>`)
+          .join("");
+        const currentLayerKey = state.mapLayerKey || "satellite";
+
+        el.innerHTML = `
+        <div class="disclaimer">
+          Torre de Controle 3D ao Vivo: inclinação 3D, camadas de satélite/mapa e movimento contínuo operam em modo de simulação integrada até conexão com gateway físico de rastreadores.
+        </div>
+        <div class="grid g-4">
+          <div class="kpi-card"><div class="muted">Veículos Monitorados</div><div class="kpi-val">${state.fleet.length}</div><div class="kpi-hint">Frota ativa cadastrada</div></div>
+          <div class="kpi-card"><div class="muted">Em Trânsito</div><div class="kpi-val">${activeCount}</div><div class="kpi-hint">Operação rodoviária em curso</div></div>
+          <div class="kpi-card ${alertCount > 0 ? "crit-border" : ""}"><div class="muted">Alertas Ativos</div><div class="kpi-val">${alertCount}</div><div class="kpi-hint">Desvios ou eventos GNSS</div></div>
+          <div class="kpi-card"><div class="muted">Rota Ativa (${esc(t.originName)} → ${esc(t.destName)})</div><div class="kpi-val">${fmtNum(t.distanceKm, 0)} km</div><div class="kpi-hint">Sincronizada nos módulos</div></div>
+        </div>
+
+        <div class="card">
+          <h3>Torre de Controle 3D (simulação) & Roteirização (OSRM)</h3>
+          <div class="form-grid" style="margin-bottom:14px;">
+            <label>Carregar Trecho de Veículo
+              <select id="route-veh" onchange="loadVehicleRoute(this.value)">
+                ${state.fleet.map((f) => `<option value="${esc(f.id)}">${esc(f.plate)} (${esc(f.originName)} → ${esc(f.destName)})</option>`).join("")}
+              </select>
+            </label>
+            <label>Origem Lat <input id="rt-olat" type="number" step="0.0001" value="${t.originLat}" /></label>
+            <label>Origem Lon <input id="rt-olon" type="number" step="0.0001" value="${t.originLon}" /></label>
+            <label>Destino Lat <input id="rt-dlat" type="number" step="0.0001" value="${t.destLat}" /></label>
+            <label>Destino Lon <input id="rt-dlon" type="number" step="0.0001" value="${t.destLon}" /></label>
+            <button class="action" onclick="traceDynamicRoute()">Traçar Rota & Aplicar KM</button>
+            <button class="secondary" onclick="simulateTelemetryTick()">Simular Ciclo GNSS</button>
+          </div>
+
+          <div class="map-stage-wrap" id="map-stage">
+            <div class="map-toolbar">
+              <div class="row" style="margin:0;">
+                <span class="map-live-pill" id="live-status-pill">
+                  <span class="live-dot"></span>
+                  ${state.liveTracking ? "SIMULAÇÃO AO VIVO • TELEMETRIA 3D" : "PAUSADO"}
+                </span>
+                ${Object.entries(MAP_TILES)
+                  .map(
+                    ([k, meta]) => `
+                  <button class="secondary ${currentLayerKey === k ? "active-tool" : ""}" onclick="switchMapLayer('${k}')">${meta.label}</button>
+                `,
+                  )
+                  .join("")}
+              </div>
+              <div class="row" style="margin:0;">
+                <button class="secondary" onclick="toggleLiveTracking()">${state.liveTracking ? "Pausar Ao Vivo" : "Retomar Ao Vivo"}</button>
+                <button class="secondary" onclick="toggleMapPitch3D()">3D / 2D</button>
+                <button class="secondary" onclick="rotateMap3D()">Girar 360°</button>
+                <button class="secondary" onclick="resetMapCamera3D()">Visão Geral</button>
+                <button class="action" onclick="toggleExpandMap()">Tela Grande</button>
+              </div>
+            </div>
+            <div id="map"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Cadastro de Veículo & Motorista</h3>
+          <p class="muted" style="margin-top:0;margin-bottom:14px;">Adicione novos veículos à frota para disponibilizá-los no mapa 3D, vínculo de cargas, requisições do WMS, manutenção, jornada e Copiloto IA.</p>
+          <div class="form-grid">
+            <label>Placa <input id="vf-plate" placeholder="Ex: ABC-1D23" maxlength="10" style="text-transform:uppercase;" /></label>
+            <label>Motorista <input id="vf-driver" placeholder="Nome completo" /></label>
+            <label>Origem (Atalho ou Texto)
+              <input id="vf-origin" list="city-list-opt" value="São Paulo/SP" onchange="applyCityPresetCoords()" />
+            </label>
+            <label>Destino (Atalho ou Texto)
+              <input id="vf-dest" list="city-list-opt" value="Curitiba/PR" onchange="applyCityPresetCoords()" />
+            </label>
+            <datalist id="city-list-opt">${cityOptions}</datalist>
+            <label>Status Inicial
+              <select id="vf-status">
+                <option value="Em Trânsito" selected>Em Trânsito</option>
+                <option value="Descarregando">Descarregando</option>
+                <option value="Alerta de Rota">Alerta de Rota</option>
+              </select>
+            </label>
+            <label>Odômetro (km) <input id="vf-odo" type="number" min="0" step="1" value="50000" /></label>
+            <label>Combustível (%) <input id="vf-fuel" type="number" min="0" max="100" step="1" value="85" /></label>
+            <label>Lat Destino <input id="vf-dlat" type="number" step="0.0001" value="-25.4284" /></label>
+            <label>Lon Destino <input id="vf-dlon" type="number" step="0.0001" value="-49.2733" /></label>
+            <button class="action" onclick="addFleetVehicle()">Cadastrar Veículo</button>
+          </div>
+        </div>
+
+        <div class="grid g-2">
+          <div class="card">
+            <h3>Telemetria da Frota</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Placa</th><th>Motorista</th><th>Trecho</th><th>Status</th><th>GNSS / Comb.</th><th>Ação</th></tr></thead>
+                <tbody>
+                  ${state.fleet
+                    .map(
+                      (f) => `
+                    <tr>
+                      <td><strong>${esc(f.plate)}</strong>${f.locked ? ' <span class="pill crit">BLOQUEADO</span>' : ""}</td>
+                      <td>${esc(f.driver)}</td>
+                      <td>${esc(f.originName)} → ${esc(f.destName)}</td>
+                      <td><span class="pill ${f.status === "Em Trânsito" ? "ok" : f.status === "Descarregando" ? "warn" : "crit"}">${esc(f.status)}</span></td>
+                      <td>${f.sats} sat | ${fmtNum(f.fuelPct, 0)}%</td>
+                      <td>
+                        <div class="action-group">
+                          <button class="mini-accent" onclick="focusVehicleOnMap('${esc(f.id)}')">Focar 3D</button>
+                          ${
+                            state.fleet.length > 1
+                              ? `<button class="mini-danger" onclick="removeFleetVehicle('${esc(f.id)}')">Remover</button>`
+                              : ""
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  `,
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Trilha de Auditoria (Audit Log)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Hora</th><th>Origem</th><th>Evento</th></tr></thead>
+                <tbody>
+                  ${state.auditLog
+                    .slice(0, 8)
+                    .map(
+                      (a) => `
+                    <tr><td>${esc(a.time)}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td></tr>
+                  `,
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+        initExecutiveMap3D();
+      }
+
+      function buildRasterStyle(layerKey) {
+        const cfg = MAP_TILES[layerKey] || MAP_TILES.satellite;
+        return {
+          version: 8,
+          sources: {
+            "base-raster": {
+              type: "raster",
+              tiles: [cfg.url],
+              tileSize: 256,
+              maxzoom: cfg.maxzoom || 18,
+              attribution: cfg.attr,
+            },
+          },
+          layers: [
+            {
+              id: "base-raster-layer",
+              type: "raster",
+              source: "base-raster",
+            },
+          ],
+        };
+      }
+
+      function getVehicleLiveCoords(f) {
+        const p = Math.max(
+          0,
+          Math.min(1, typeof f.progress === "number" ? f.progress : 0.35),
+        );
+        const lat = f.origin[0] + (f.dest[0] - f.origin[0]) * p;
+        const lon = f.origin[1] + (f.dest[1] - f.origin[1]) * p;
+        return [lon, lat];
+      }
+
+      function addFleetOverlays3D() {
+        if (!map3D) return;
+        mapMarkers3D.forEach((m) => m.remove());
+        mapMarkers3D = [];
+
+        const lineFeatures = state.fleet.map((f) => ({
+          type: "Feature",
+          properties: {
+            id: f.id,
+            alert:
+              f.status !== "Em Trânsito" && f.status !== "Descarregando"
+                ? 1
+                : 0,
+          },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [f.origin[1], f.origin[0]],
+              [f.dest[1], f.dest[0]],
+            ],
+          },
+        }));
+
+        const geojson = {
+          type: "FeatureCollection",
+          features: lineFeatures,
+        };
+
+        if (map3D.getSource("fleet-corridors")) {
+          map3D.getSource("fleet-corridors").setData(geojson);
+        } else {
+          map3D.addSource("fleet-corridors", {
+            type: "geojson",
+            data: geojson,
+          });
+          map3D.addLayer({
+            id: "fleet-corridors-glow",
+            type: "line",
+            source: "fleet-corridors",
+            paint: {
+              "line-color": [
+                "case",
+                ["==", ["get", "alert"], 1],
+                "#ef4444",
+                "#38bdf8",
+              ],
+              "line-width": 7,
+              "line-opacity": 0.28,
+              "line-blur": 3,
+            },
+          });
+          map3D.addLayer({
+            id: "fleet-corridors-line",
+            type: "line",
+            source: "fleet-corridors",
+            paint: {
+              "line-color": [
+                "case",
+                ["==", ["get", "alert"], 1],
+                "#f87171",
+                "#38bdf8",
+              ],
+              "line-width": 3,
+              "line-dasharray": [2.2, 1.2],
+            },
+          });
+        }
+
+        state.fleet.forEach((f) => {
+          const pin = document.createElement("div");
+          const isAlert =
+            f.status !== "Em Trânsito" && f.status !== "Descarregando";
+          const isUnload = f.status === "Descarregando";
+          pin.className = `fleet-pin-3d ${isAlert ? "alert-pin" : isUnload ? "unload-pin" : ""}`;
+          pin.textContent = "▲";
+          pin.title = `${esc(f.plate)} — ${esc(f.driver)}`;
+
+          const popup = new maplibregl.Popup({ offset: 18 }).setHTML(`
+            <div style="color:#0b1324;font-size:12px;line-height:1.45;">
+              <strong>${esc(f.plate)}</strong> • ${esc(f.driver)}<br/>
+              Trecho: <b>${esc(f.originName)} → ${esc(f.destName)}</b><br/>
+              Status: <b>${esc(f.status)}</b> • Comb.: <b>${fmtNum(f.fuelPct, 0)}%</b>
+            </div>
+          `);
+
+          const marker = new maplibregl.Marker({ element: pin })
+            .setLngLat(getVehicleLiveCoords(f))
+            .setPopup(popup)
+            .addTo(map3D);
+
+          mapMarkers3D.push(marker);
+        });
+      }
+
+      function initExecutiveMap3D() {
+        const container = document.getElementById("map");
+        if (!container) return;
+
+        if (typeof maplibregl === "undefined") {
+          if (typeof L !== "undefined") {
+            const lm = L.map("map", { maxZoom: 17 }).setView([-18.5, -45.5], 5);
+            L.tileLayer(MAP_TILES[state.mapLayerKey || "satellite"].url, {
+              maxZoom: 17,
+            }).addTo(lm);
+            state.fleet.forEach((f) => {
+              const c = getVehicleLiveCoords(f);
+              L.marker([c[1], c[0]])
+                .addTo(lm)
+                .bindPopup(`${esc(f.plate)} — ${esc(f.driver)}`);
+            });
+          } else {
+            container.innerHTML =
+              '<div style="padding:28px;color:#b3c4e2;line-height:1.6">Mapa indisponível no momento: a biblioteca do mapa não carregou (rede/CDN). Verifique a conexão e recarregue a página. Os demais módulos seguem funcionando.</div>';
+          }
+          return;
+        }
+
+        map3D = new maplibregl.Map({
+          container: "map",
+          style: buildRasterStyle(state.mapLayerKey || "satellite"),
+          center: [-46.2, -18.8],
+          zoom: 4.8,
+          minZoom: 3.5,
+          maxZoom: 17,
+          maxPitch: 60,
+          pitch: state.mapPitch3D ?? 54,
+          bearing: state.mapBearing ?? -10,
+          antialias: true,
+        });
+
+        map3D.addControl(
+          new maplibregl.NavigationControl({ visualizePitch: true }),
+          "bottom-right",
+        );
+
+        map3D.on("load", () => {
+          addFleetOverlays3D();
+          startLiveTrackingLoop();
+        });
+        map3D.on("error", () => {}); // tile pontual falhar não derruba o mapa
+      }
+
+      function startLiveTrackingLoop() {
+        if (liveInterval) clearInterval(liveInterval);
+        liveInterval = setInterval(() => {
+          if (!state.liveTracking || !map3D) return;
+          state.fleet.forEach((f) => {
+            if (f.status === "Em Trânsito") {
+              f.progress =
+                ((typeof f.progress === "number" ? f.progress : 0.2) + 0.008) %
+                1;
+            }
+          });
+          mapMarkers3D.forEach((m, idx) => {
+            const v = state.fleet[idx];
+            if (v) m.setLngLat(getVehicleLiveCoords(v));
+          });
+        }, 250);
+      }
+
+      function switchMapLayer(layerKey) {
+        if (!MAP_TILES[layerKey]) return;
+        state.mapLayerKey = layerKey;
+        saveState();
+        if (map3D) {
+          map3D.setStyle(buildRasterStyle(layerKey));
+          if (map3D.getZoom() > 17) map3D.setZoom(17);
+          map3D.once("style.load", () => addFleetOverlays3D());
+        }
+        document.querySelectorAll(".map-toolbar .secondary").forEach((btn) => {
+          btn.classList.toggle(
+            "active-tool",
+            btn.textContent === MAP_TILES[layerKey].label,
+          );
+        });
+        toast(`Camada alterada para ${MAP_TILES[layerKey].label}.`);
+      }
+
+      function toggleLiveTracking() {
+        state.liveTracking = !state.liveTracking;
+        saveState();
+        const pill = document.getElementById("live-status-pill");
+        if (pill) {
+          pill.innerHTML = `<span class="live-dot" style="background:${state.liveTracking ? "#22c55e" : "#f59e0b"};box-shadow:0 0 10px ${state.liveTracking ? "#22c55e" : "#f59e0b"};"></span>${state.liveTracking ? "SIMULAÇÃO AO VIVO • TELEMETRIA 3D" : "PAUSADO"}`;
+        }
+        renderView();
+      }
+
+      function toggleMapPitch3D() {
+        if (!map3D) return;
+        const nextPitch = map3D.getPitch() > 15 ? 0 : 56;
+        state.mapPitch3D = nextPitch;
+        saveState();
+        map3D.easeTo({ pitch: nextPitch, duration: 600 });
+      }
+
+      function rotateMap3D() {
+        if (!map3D) return;
+        const nextBearing = (map3D.getBearing() + 35) % 360;
+        state.mapBearing = nextBearing;
+        saveState();
+        map3D.easeTo({ bearing: nextBearing, duration: 550 });
+      }
+
+      function resetMapCamera3D() {
+        if (!map3D) return;
+        state.mapPitch3D = 54;
+        state.mapBearing = -10;
+        saveState();
+        map3D.flyTo({
+          center: [-46.2, -18.8],
+          zoom: 4.8,
+          pitch: 54,
+          bearing: -10,
+          duration: 900,
+        });
+      }
+
+      function focusVehicleOnMap(id) {
+        const v = state.fleet.find((x) => x.id === id);
+        if (!v || !map3D) return;
+        state.selectedVehicleId = id;
+        const coords = getVehicleLiveCoords(v);
+        map3D.flyTo({
+          center: coords,
+          zoom: 7.4,
+          pitch: 60,
+          bearing: 15,
+          duration: 900,
+        });
+      }
+
+      function toggleExpandMap() {
+        const wrap = document.getElementById("map-stage");
+        if (!wrap) return;
+        wrap.classList.toggle("expanded-map");
+        setTimeout(() => {
+          if (map3D) map3D.resize();
+        }, 120);
+      }
+
+      function applyCityPresetCoords() {
+        const destName = (
+          document.getElementById("vf-dest")?.value || ""
+        ).trim();
+        const coords = CITY_COORDS[destName];
+        if (!coords) return;
+        const latEl = document.getElementById("vf-dlat");
+        const lonEl = document.getElementById("vf-dlon");
+        if (latEl && lonEl) {
+          latEl.value = coords[0];
+          lonEl.value = coords[1];
+        }
+      }
+
+      function addFleetVehicle() {
+        const rawPlate = (document.getElementById("vf-plate")?.value || "")
+          .trim()
+          .toUpperCase();
+        const driver = (
+          document.getElementById("vf-driver")?.value || ""
+        ).trim();
+        const originName =
+          (document.getElementById("vf-origin")?.value || "").trim() ||
+          "Origem não informada";
+        const destName =
+          (document.getElementById("vf-dest")?.value || "").trim() ||
+          "Destino não informado";
+        const status =
+          document.getElementById("vf-status")?.value || "Em Trânsito";
+        const odometer = Math.round(
+          positiveNum(document.getElementById("vf-odo")?.value, 0),
+        );
+        const fuelPct = Math.min(
+          100,
+          positiveNum(document.getElementById("vf-fuel")?.value, 80),
+        );
+
+        const originCoords = CITY_COORDS[originName] || [-23.5505, -46.6333];
+        const latInput = Number(document.getElementById("vf-dlat")?.value);
+        const lonInput = Number(document.getElementById("vf-dlon")?.value);
+        const destCoords =
+          Number.isFinite(latInput) && Number.isFinite(lonInput)
+            ? [latInput, lonInput]
+            : CITY_COORDS[destName] || [-25.4284, -49.2733];
+
+        if (rawPlate.length < 5) {
+          toast("Informe uma placa válida (ex.: ABC-1D23).");
+          return;
+        }
+        if (!driver) {
+          toast("Informe o nome do motorista.");
+          return;
+        }
+        const duplicate = state.fleet.some(
+          (v) => v.plate.toUpperCase() === rawPlate,
+        );
+        if (duplicate) {
+          toast(`A placa ${rawPlate} já está cadastrada na frota.`);
+          return;
+        }
+
+        const newId = "V" + Date.now();
+        state.fleet.push({
+          id: newId,
+          plate: rawPlate,
+          driver,
+          origin: originCoords,
+          dest: destCoords,
+          originName,
+          destName,
+          status,
+          sats: 26,
+          fuelPct,
+          locked: false,
+          geofence: true,
+          continuousHours: 0,
+          odometer,
+          progress: 0.2,
+        });
+        state.selectedVehicleId = newId;
+        logAudit(
+          `Veículo ${rawPlate} (${driver}) cadastrado no trecho ${originName} → ${destName}`,
+          "Frota",
+        );
+        saveState();
+        renderView();
+        toast(`Veículo ${rawPlate} cadastrado com sucesso.`);
+      }
+
+      function removeFleetVehicle(id) {
+        if (state.fleet.length <= 1) {
+          toast("Mantenha ao menos um veículo na frota.");
+          return;
+        }
+        const target = state.fleet.find((v) => v.id === id);
+        if (!target) return;
+        if (
+          !confirm(
+            `Remover o veículo ${target.plate} (${target.driver}) da frota?`,
+          )
+        )
+          return;
+
+        state.fleet = state.fleet.filter((v) => v.id !== id);
+        if (state.selectedVehicleId === id) {
+          state.selectedVehicleId = state.fleet[0].id;
+        }
+        logAudit(`Veículo ${target.plate} removido da frota`, "Frota");
+        saveState();
+        renderView();
+        toast(`Veículo ${target.plate} removido.`);
+      }
+
+      function loadVehicleRoute(vehId) {
+        const f = state.fleet.find((x) => x.id === vehId);
+        if (!f) return;
+        state.sharedTrip.originName = f.originName;
+        state.sharedTrip.destName = f.destName;
+        state.sharedTrip.originLat = f.origin[0];
+        state.sharedTrip.originLon = f.origin[1];
+        state.sharedTrip.destLat = f.dest[0];
+        state.sharedTrip.destLon = f.dest[1];
+        document.getElementById("rt-olat").value = f.origin[0];
+        document.getElementById("rt-olon").value = f.origin[1];
+        document.getElementById("rt-dlat").value = f.dest[0];
+        document.getElementById("rt-dlon").value = f.dest[1];
+      }
+
+      async function traceDynamicRoute() {
+        if (!map3D) return;
+        const olat = Number(document.getElementById("rt-olat").value);
+        const olon = Number(document.getElementById("rt-olon").value);
+        const dlat = Number(document.getElementById("rt-dlat").value);
+        const dlon = Number(document.getElementById("rt-dlon").value);
+        if (![olat, olon, dlat, dlon].every(Number.isFinite)) {
+          toast("Coordenadas inválidas.");
+          return;
+        }
+        const url = `https://router.project-osrm.org/route/v1/driving/${olon},${olat};${dlon},${dlat}?overview=full&geometries=geojson`;
+        try {
+          const res = await fetch(url);
+          const data = await res.json();
+          if (!data.routes || !data.routes.length) throw new Error("Sem rota");
+          const r = data.routes[0];
+          const routeGeo = {
+            type: "Feature",
+            geometry: r.geometry,
+          };
+
+          if (map3D.getSource("osrm-active-route")) {
+            map3D.getSource("osrm-active-route").setData(routeGeo);
+          } else {
+            map3D.addSource("osrm-active-route", {
+              type: "geojson",
+              data: routeGeo,
+            });
+            map3D.addLayer({
+              id: "osrm-active-route-layer",
+              type: "line",
+              source: "osrm-active-route",
+              paint: {
+                "line-color": "#22c55e",
+                "line-width": 4.5,
+              },
+            });
+          }
+
+          const coords = r.geometry.coordinates;
+          if (coords && coords.length) {
+            const bounds = coords.reduce(
+              (b, c) => b.extend(c),
+              new maplibregl.LngLatBounds(coords[0], coords[0]),
+            );
+            map3D.fitBounds(bounds, {
+              padding: 60,
+              pitch: state.mapPitch3D || 54,
+            });
+          }
+
+          const km = bankRound(r.distance / 1000, 1);
+          const hrs = bankRound(r.duration / 3600, 1);
+          state.sharedTrip = {
+            ...state.sharedTrip,
+            originLat: olat,
+            originLon: olon,
+            destLat: dlat,
+            destLon: dlon,
+            distanceKm: km,
+            durationHours: hrs,
+          };
+          logAudit(
+            `Rota OSRM calculada (${km} km / ~${hrs}h) e aplicada aos simuladores`,
+            "OSRM",
+          );
+          saveState();
+          toast(
+            `Rota traçada: ${fmtNum(km, 1)} km (~${fmtNum(hrs, 1)}h) aplicada aos cálculos.`,
+          );
+        } catch {
+          toast(
+            "OSRM indisponível no momento; distância manual mantida nos simuladores.",
+          );
+        }
+      }
+
+      function simulateTelemetryTick() {
+        state.fleet = state.fleet.map((f) => ({
+          ...f,
+          fuelPct: bankRound(Math.max(8, f.fuelPct - 1.5), 1),
+          odometer: bankRound(f.odometer + 18, 0),
+          sats: Math.min(
+            32,
+            Math.max(16, f.sats + (Math.random() > 0.5 ? 1 : -1)),
+          ),
+        }));
+        logAudit("Ciclo de telemetria multi-GNSS atualizado");
+        renderView();
+        toast("Telemetria atualizada.");
+      }
+
+      function renderReturnRadar(el) {
+        const q = (document.getElementById("rl-search")?.value || "")
+          .trim()
+          .toLowerCase();
+        const maxRadius = positiveNum(
+          document.getElementById("rl-max-radius")?.value,
+          100,
+        );
+        const nearVehId = document.getElementById("rl-near-veh")?.value || "";
+        const nearVeh = state.fleet.find((f) => f.id === nearVehId);
+
+        const filtered = state.returnLoads.filter((c) => {
+          const withinRadius = c.radiusKm <= (maxRadius > 0 ? maxRadius : 100);
+          const textHay =
+            `${esc(c.company)} ${esc(c.origin)} ${esc(c.dest)} ${esc(c.region)} ${esc(c.cargoType)} ${esc(c.docRef)}`.toLowerCase();
+          const matchesQuery = !q || textHay.includes(q);
+          let matchesVeh = true;
+          if (nearVeh) {
+            const destCity = (nearVeh.destName || "")
+              .split("/")[0]
+              .toLowerCase();
+            const destUf =
+              (nearVeh.destName || "").split("/")[1]?.toLowerCase() || "";
+            matchesVeh =
+              c.origin.toLowerCase().includes(destCity) ||
+              c.dest.toLowerCase().includes(destCity) ||
+              (destUf &&
+                (c.origin.toLowerCase().includes("/" + destUf) ||
+                  c.region.toLowerCase().includes(destUf)));
+          }
+          return withinRadius && matchesQuery && matchesVeh;
+        });
+
+        const activeLoad =
+          state.returnLoads.find((c) => c.id === state.selectedLoadId) ||
+          filtered[0] ||
+          state.returnLoads[0];
+
+        el.innerHTML = `
+        <div class="disclaimer">
+          Central de Ofertas, Contato e Minuta de Contrato: os cartões iniciais são modelos de referência para teste; cadastre ofertas reais da sua rede/clientes ou importe via JSON. Nenhuma carga externa ao vivo é inventada ou raspada automaticamente.
+        </div>
+
+        <div class="card">
+          <h3>Buscar Cargas de Retorno por Região, Raio ou Destino do Veículo</h3>
+          <div class="form-grid" style="margin-bottom:10px;">
+            <label>Cidade, UF ou Região
+              <input id="rl-search" placeholder="Ex: SP, PR, DF, Campinas, Sul..." value="${q}" oninput="renderView()" />
+            </label>
+            <label>Raio Máximo (km, até 100)
+              <input id="rl-max-radius" type="number" min="1" max="100" value="${maxRadius || 100}" oninput="renderView()" />
+            </label>
+            <label>Próximas ao Destino do Veículo
+              <select id="rl-near-veh" onchange="renderView()">
+                <option value="">Todas as regiões (Brasil)</option>
+                ${state.fleet.map((f) => `<option value="${esc(f.id)}" ${f.id === nearVehId ? "selected" : ""}>${esc(f.plate)} — Destino ${esc(f.destName)}</option>`).join("")}
+              </select>
+            </label>
+            <button class="secondary" onclick="clearRadarFilters()">Limpar Filtros</button>
+          </div>
+          <div class="muted">Exibindo <strong>${filtered.length}</strong> de <strong>${state.returnLoads.length}</strong> oferta(s) cadastrada(s).</div>
+        </div>
+
+        <div class="card">
+          <h3>Cadastrar Nova Oferta de Carga</h3>
+          <div class="form-grid">
+            <label>Empresa Ofertante <input id="rl-company" placeholder="Ex: Transportadora Norte Sul" /></label>
+            <label>Contato / Responsável <input id="rl-contact" placeholder="Ex: João Silva / Expedição" /></label>
+            <label>WhatsApp / Telefone <input id="rl-phone" placeholder="5511988887777" value="5511988887777" /></label>
+            <label>Origem (Cidade/UF) <input id="rl-origin" placeholder="Ex: Goiânia/GO" /></label>
+            <label>Destino (Cidade/UF) <input id="rl-dest" placeholder="Ex: Belo Horizonte/MG" /></label>
+            <label>Região <input id="rl-region" placeholder="Ex: Centro-Oeste / Sudeste" value="Sudeste" /></label>
+            <label>Carga / Peso <input id="rl-cargo" placeholder="Ex: Paletes (16t)" value="Carga Geral (15t)" /></label>
+            <label>Raio (km) <input id="rl-radius" type="number" min="1" max="100" value="45" /></label>
+            <label>Frete (R$) <input id="rl-freight" type="number" min="0" step="0.01" value="6200" /></label>
+            <label>Diesel (R$) <input id="rl-diesel" type="number" min="0" step="0.01" value="1500" /></label>
+            <label>Pedágio (R$) <input id="rl-toll" type="number" min="0" step="0.01" value="420" /></label>
+            <button class="action" onclick="addReturnLoad()">Publicar Oferta</button>
+          </div>
+        </div>
+
+        <div class="grid g-3">
+          ${filtered
+            .map((c) => {
+              const net = bankRound(c.freight - c.diesel - c.toll, 2);
+              const isSelected = activeLoad && activeLoad.id === c.id;
+              return `
+              <div class="load-card ${c.contractSigned ? "contracted" : ""}" style="${isSelected ? "outline:1px solid var(--accent);" : ""}">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;">
+                    <div>
+                      <strong>${esc(c.company)}</strong>
+                      <div class="muted">${esc(c.origin)} → ${esc(c.dest)} • ${esc(c.region)}</div>
+                    </div>
+                    <span class="pill ${c.contractSigned ? "ok" : c.boundVehicle ? "warn" : "ok"}">
+                      ${c.contractSigned ? "CONTRATO ACEITO" : c.boundVehicle ? `VINCULADA (${esc(c.boundVehicle)})` : `${c.radiusKm} km`}
+                    </span>
+                  </div>
+                  <div style="margin-top:10px;font-size:0.85rem;">
+                    <div><strong>Carga:</strong> ${esc(c.cargoType)} (${c.axles || 6} eixos)</div>
+                    <div><strong>Contato:</strong> ${esc(c.contactName)} • <span class="muted">+${esc(c.phone)}</span></div>
+                    <div><strong>Contrato:</strong> ${esc(c.contractCode)} • <span class="muted">${c.docRef || "Oferta"}</span></div>
+                  </div>
+                  <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                      <div class="muted">Frete: ${fmtBRL(c.freight)} | Custos: ${fmtBRL(c.diesel + c.toll)}</div>
+                      <div>Lucro Líquido Est.: <strong class="${net >= 0 ? "ok" : "crit"} pill">${fmtBRL(net)}</strong></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="action-group">
+                  <button class="secondary" onclick="openContractPanel('${esc(c.id)}')">Contrato & Detalhes</button>
+                  <button class="action" onclick="contactOfferWhatsApp('${esc(c.id)}')">Contatar WhatsApp</button>
+                  ${!c.isSample ? `<button class="mini-danger" onclick="deleteReturnLoad('${esc(c.id)}')">Excluir</button>` : ""}
+                </div>
+              </div>
+            `;
+            })
+            .join("")}
+        </div>
+
+        ${activeLoad ? renderContractBox(activeLoad) : ""}
+      `;
+      }
+
+      function renderContractBox(c) {
+        const net = bankRound(c.freight - c.diesel - c.toll, 2);
+        return `
+        <div class="card" id="contract-panel">
+          <h3>Ficha Completa & Minuta de Contrato — ${esc(c.contractCode)}</h3>
+          <div class="form-grid" style="margin-bottom:12px;">
+            <label>Empresa Ofertante <input id="ct-company" value="${esc(c.company)}" /></label>
+            <label>Contato <input id="ct-contact" value="${esc(c.contactName)}" /></label>
+            <label>Telefone / WhatsApp <input id="ct-phone" value="${esc(c.phone)}" /></label>
+            <label>Veículo para Vínculo
+              <select id="ct-veh">
+                ${state.fleet.map((f) => `<option value="${esc(f.plate)}" ${c.boundVehicle === f.plate ? "selected" : ""}>${esc(f.plate)} — ${esc(f.driver)}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+          <label style="margin-bottom:12px;">Cláusulas / Condições Operacionais do Contrato
+            <textarea id="ct-terms" rows="4" style="width:100%;">${esc(c.contractTerms)}</textarea>
+          </label>
+          <div class="muted" style="margin-bottom:12px;">
+            Resumo financeiro da oferta: Frete <strong>${fmtBRL(c.freight)}</strong> | Custos estimados <strong>${fmtBRL(c.diesel + c.toll)}</strong> | Resultado líquido estimado <strong>${fmtBRL(net)}</strong>.
+          </div>
+          <div class="action-group">
+            <button class="action" onclick="acceptAndBindContract('${esc(c.id)}')">Aceitar Contrato & Vincular Veículo</button>
+            <button class="secondary" onclick="contactOfferWhatsApp('${esc(c.id)}')">Enviar Proposta / Acionar no WhatsApp</button>
+            ${c.boundVehicle ? `<button class="secondary" onclick="unbindLoad('${esc(c.id)}')">Desvincular Veículo</button>` : ""}
+          </div>
+        </div>
+      `;
+      }
+
+      function clearRadarFilters() {
+        const s = document.getElementById("rl-search");
+        const r = document.getElementById("rl-max-radius");
+        const v = document.getElementById("rl-near-veh");
+        if (s) s.value = "";
+        if (r) r.value = "100";
+        if (v) v.value = "";
+        renderView();
+      }
+
+      function openContractPanel(id) {
+        state.selectedLoadId = id;
+        saveState();
+        renderView();
+        document
+          .getElementById("contract-panel")
+          ?.scrollIntoView({ behavior: "smooth" });
+      }
+
+      function addReturnLoad() {
+        const company = (
+          document.getElementById("rl-company")?.value || ""
+        ).trim();
+        const contactName =
+          (document.getElementById("rl-contact")?.value || "").trim() ||
+          "Operações";
+        const phone = (
+          document.getElementById("rl-phone")?.value || ""
+        ).replace(/\D/g, "");
+        const origin = (
+          document.getElementById("rl-origin")?.value || ""
+        ).trim();
+        const dest = (document.getElementById("rl-dest")?.value || "").trim();
+        const region =
+          (document.getElementById("rl-region")?.value || "").trim() ||
+          "Brasil";
+        const cargoType =
+          (document.getElementById("rl-cargo")?.value || "").trim() ||
+          "Carga Geral";
+        const radiusKm = positiveNum(
+          document.getElementById("rl-radius")?.value,
+          0,
+        );
+        const freight = positiveNum(
+          document.getElementById("rl-freight")?.value,
+          0,
+        );
+        const diesel = positiveNum(
+          document.getElementById("rl-diesel")?.value,
+          0,
+        );
+        const toll = positiveNum(document.getElementById("rl-toll")?.value, 0);
+
+        if (
+          !company ||
+          !origin ||
+          !dest ||
+          radiusKm <= 0 ||
+          radiusKm > 100 ||
+          freight <= 0
+        ) {
+          toast(
+            "Preencha empresa, origem, destino, raio entre 1 e 100 km e frete maior que zero.",
+          );
+          return;
+        }
+
+        const newId = "C" + Date.now();
+        const codeNum = String(Math.floor(1000 + Math.random() * 9000));
+        state.returnLoads.unshift({
+          id: newId,
+          isSample: false,
+          company,
+          docRef: "Cadastro Operacional",
+          contactName,
+          phone: phone || state.clientPhone,
+          region,
+          origin,
+          dest,
+          cargoType,
+          axles: 6,
+          radiusKm,
+          freight,
+          diesel,
+          toll,
+          boundVehicle: null,
+          contractSigned: false,
+          contractCode: `CTR-2027-${codeNum}`,
+          contractTerms:
+            "Coleta mediante emissão de CT-e/MDF-e, rastreamento GNSS ativo, cumprimento da Lei 13.103 e observância do piso mínimo ANTT.",
+        });
+        state.selectedLoadId = newId;
+        logAudit(
+          `Oferta de carga cadastrada: ${company} (${origin} → ${dest})`,
+          "Radar",
+        );
+        saveState();
+        renderView();
+        toast("Oferta publicada no Radar.");
+      }
+
+      function deleteReturnLoad(id) {
+        const target = state.returnLoads.find((c) => c.id === id);
+        if (!target || target.isSample) return;
+        if (
+          !confirm(
+            `Excluir a oferta de ${target.company} (${target.origin} → ${target.dest})?`,
+          )
+        )
+          return;
+        state.returnLoads = state.returnLoads.filter((c) => c.id !== id);
+        if (state.selectedLoadId === id) {
+          state.selectedLoadId = state.returnLoads[0]?.id || "";
+        }
+        logAudit(
+          `Oferta removida: ${target.company} (${target.origin} → ${target.dest})`,
+          "Radar",
+        );
+        saveState();
+        renderView();
+        toast("Oferta excluída.");
+      }
+
+      function acceptAndBindContract(id) {
+        const target = state.returnLoads.find((c) => c.id === id);
+        if (!target) return;
+
+        const company = (
+          document.getElementById("ct-company")?.value || target.company
+        ).trim();
+        const contactName = (
+          document.getElementById("ct-contact")?.value || target.contactName
+        ).trim();
+        const phone = (
+          document.getElementById("ct-phone")?.value || target.phone
+        ).replace(/\D/g, "");
+        const terms = (
+          document.getElementById("ct-terms")?.value || target.contractTerms
+        ).trim();
+        const plate =
+          document.getElementById("ct-veh")?.value || state.fleet[0]?.plate;
+
+        target.company = company || target.company;
+        target.contactName = contactName || target.contactName;
+        if (phone.length >= 10) target.phone = phone;
+        target.contractTerms = terms || target.contractTerms;
+        target.contractSigned = true;
+        target.boundVehicle = plate;
+
+        const veh = state.fleet.find((f) => f.plate === plate);
+        if (veh) veh.status = "Em Trânsito";
+
+        logAudit(
+          `Contrato ${target.contractCode} aceito e vinculado ao veículo ${plate} (${target.company})`,
+          "Contratos",
+        );
+        saveState();
+        renderView();
+        toast(`Contrato ${target.contractCode} aceito e vinculado a ${plate}.`);
+      }
+
+      function contactOfferWhatsApp(id) {
+        const c = state.returnLoads.find((x) => x.id === id);
+        if (!c) return;
+        const rawPhone = (
+          document.getElementById("ct-phone")?.value ||
+          c.phone ||
+          ""
+        ).replace(/\D/g, "");
+        if (rawPhone.length < 10) {
+          toast("Número de contato inválido ou incompleto para WhatsApp.");
+          return;
+        }
+        const plateText = c.boundVehicle
+          ? `Veículo vinculado: ${esc(c.boundVehicle)}`
+          : "Disponível para alocação imediata";
+        const msg = [
+          `Olá ${esc(c.contactName)} (${esc(c.company)}), contato via PrimeTrack 360:`,
+          `• Oferta: ${esc(c.origin)} → ${esc(c.dest)} (Raio ${c.radiusKm} km)`,
+          `• Carga: ${esc(c.cargoType)} | Frete: ${fmtBRL(c.freight)}`,
+          `• Contrato ref.: ${esc(c.contractCode)} (${c.contractSigned ? "Aceito" : "Em análise"})`,
+          `• ${plateText}`,
+        ].join("\n");
+
+        logAudit(
+          `Contato via WhatsApp iniciado para ${esc(c.company)} (${esc(c.contractCode)})`,
+          "Radar",
+        );
+        saveState();
+        const url = `https://wa.me/${rawPhone}?text=${encodeURIComponent(msg)}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+
+      function unbindLoad(id) {
+        const target = state.returnLoads.find((c) => c.id === id);
+        if (!target) return;
+        const prev = target.boundVehicle;
+        target.boundVehicle = null;
+        target.contractSigned = false;
+        logAudit(
+          `Vínculo e aceite do contrato ${target.contractCode} removidos (antes: ${prev})`,
+          "Contratos",
+        );
+        saveState();
+        renderView();
+        toast("Vínculo removido.");
+      }
+
+      function renderInventory(el) {
+        const fState = state.wmsFilters || {
+          query: "",
+          category: "ALL",
+          status: "ALL",
+        };
+        const q = (fState.query || "").trim().toLowerCase();
+
+        const enriched = state.inventory.map((item) => {
+          const days =
+            item.dailyBurn > 0 ? bankRound(item.qty / item.dailyBurn, 1) : 999;
+          const critical = days <= 5;
+          const warning = !critical && (days <= 10 || item.qty < item.minStock);
+          const totalValue = bankRound(item.qty * item.unitCost, 2);
+          const suggestedBuy = Math.max(
+            0,
+            bankRound(
+              Math.max(item.minStock, item.dailyBurn * 15) - item.qty,
+              0,
+            ),
+          );
+          return { ...item, days, critical, warning, totalValue, suggestedBuy };
+        });
+
+        const criticalCount = enriched.filter((x) => x.critical).length;
+        const warningCount = enriched.filter((x) => x.warning).length;
+        const totalCapital = enriched.reduce((acc, x) => acc + x.totalValue, 0);
+
+        const filtered = enriched.filter((i) => {
+          const matchesQ =
+            !q || `${esc(i.name)} ${esc(i.sku)} ${esc(i.category)}`.toLowerCase().includes(q);
+          const matchesCat =
+            fState.category === "ALL" || i.category === fState.category;
+          const matchesStatus =
+            fState.status === "ALL" ||
+            (fState.status === "CRIT" && i.critical) ||
+            (fState.status === "WARN" && (i.critical || i.warning)) ||
+            (fState.status === "OK" && !i.critical && !i.warning);
+          return matchesQ && matchesCat && matchesStatus;
+        });
+
+        el.innerHTML = `
+        <div class="grid g-4">
+          <div class="kpi-card">
+            <div class="muted">SKUs Monitorados</div>
+            <div class="kpi-val">${enriched.length}</div>
+            <div class="kpi-hint">Itens ativos no almoxarifado</div>
+          </div>
+          <div class="kpi-card ${criticalCount > 0 ? "crit-border" : ""}">
+            <div class="muted">Ruptura Crítica (≤ 5 dias)</div>
+            <div class="kpi-val" style="color:${criticalCount > 0 ? "#fca5a5" : "inherit"}">${criticalCount}</div>
+            <div class="kpi-hint">Reposição imediata necessária</div>
+          </div>
+          <div class="kpi-card ${warningCount > 0 ? "warn-border" : ""}">
+            <div class="muted">Atenção / Abaixo do Mínimo</div>
+            <div class="kpi-val" style="color:${warningCount > 0 ? "#fcd34d" : "inherit"}">${warningCount}</div>
+            <div class="kpi-hint">Autonomia ≤ 10 dias ou ponto de pedido</div>
+          </div>
+          <div class="kpi-card">
+            <div class="muted">Capital Imobilizado</div>
+            <div class="kpi-val">${fmtBRL(totalCapital)}</div>
+            <div class="kpi-hint">Valor total em saldo físico</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Cadastrar Novo Item / Insumo no WMS</h3>
+          <div class="form-grid">
+            <label>Código / SKU <input id="inv-sku" placeholder="Ex: OLEO-15W40" style="text-transform:uppercase;" /></label>
+            <label>Descrição do Item <input id="inv-name" placeholder="Ex: Óleo Motor Diesel 15W40" /></label>
+            <label>Categoria
+              <select id="inv-cat">
+                <option value="Combustível">Combustível</option>
+                <option value="Pneus">Pneus</option>
+                <option value="Filtros & Óleos" selected>Filtros & Óleos</option>
+                <option value="Freios">Freios</option>
+                <option value="Elétrica">Elétrica</option>
+                <option value="Geral">Geral</option>
+              </select>
+            </label>
+            <label>Unidade
+              <select id="inv-unit">
+                <option value="un" selected>Unidade (un)</option>
+                <option value="L">Litros (L)</option>
+                <option value="jg">Jogo (jg)</option>
+                <option value="cx">Caixa (cx)</option>
+              </select>
+            </label>
+            <label>Saldo Atual <input id="inv-qty" type="number" min="0" step="1" value="30" /></label>
+            <label>Giro Diário <input id="inv-burn" type="number" min="0.1" step="0.1" value="4" /></label>
+            <label>Estoque Mínimo <input id="inv-min" type="number" min="0" step="1" value="25" /></label>
+            <label>Custo Unitário (R$) <input id="inv-cost" type="number" min="0" step="0.01" value="85.00" /></label>
+            <button class="action" onclick="addInventoryItem()">Cadastrar no WMS</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+            <h3 style="margin:0;">Controle de Saldo, Autonomia & Requisições para Frota</h3>
+            <span class="muted">Exibindo <strong>${filtered.length}</strong> de <strong>${enriched.length}</strong> item(ns)</span>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:16px;">
+            <label>Buscar SKU ou Item
+              <input placeholder="Ex: Diesel, Pneu, Filtro..." value="${state.wmsFilters.query || ""}" oninput="setWmsFilter('query', this.value)" />
+            </label>
+            <label>Filtrar Categoria
+              <select onchange="setWmsFilter('category', this.value)">
+                <option value="ALL" ${fState.category === "ALL" ? "selected" : ""}>Todas as Categorias</option>
+                <option value="Combustível" ${fState.category === "Combustível" ? "selected" : ""}>Combustível</option>
+                <option value="Pneus" ${fState.category === "Pneus" ? "selected" : ""}>Pneus</option>
+                <option value="Filtros & Óleos" ${fState.category === "Filtros & Óleos" ? "selected" : ""}>Filtros & Óleos</option>
+                <option value="Freios" ${fState.category === "Freios" ? "selected" : ""}>Freios</option>
+                <option value="Elétrica" ${fState.category === "Elétrica" ? "selected" : ""}>Elétrica</option>
+                <option value="Geral" ${fState.category === "Geral" ? "selected" : ""}>Geral</option>
+              </select>
+            </label>
+            <label>Status de Ruptura
+              <select onchange="setWmsFilter('status', this.value)">
+                <option value="ALL" ${fState.status === "ALL" ? "selected" : ""}>Todos os Status</option>
+                <option value="CRIT" ${fState.status === "CRIT" ? "selected" : ""}>Crítico (≤ 5 dias)</option>
+                <option value="WARN" ${fState.status === "WARN" ? "selected" : ""}>Crítico + Atenção (≤ 10 dias)</option>
+                <option value="OK" ${fState.status === "OK" ? "selected" : ""}>Abastecimento Normal</option>
+              </select>
+            </label>
+            <label>Veículo p/ Requisição Direta
+              <select id="wms-req-veh">
+                ${state.fleet.map((v) => `<option value="${esc(v.plate)}">${esc(v.plate)} — ${esc(v.driver)}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU / Item</th>
+                  <th>Categoria</th>
+                  <th>Saldo / Mín.</th>
+                  <th>Giro / Dia</th>
+                  <th>Autonomia & Nível</th>
+                  <th>Valor Total</th>
+                  <th>Status & Sugestão</th>
+                  <th>Movimentação</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered
+                  .map((i) => {
+                    const pct =
+                      i.minStock > 0
+                        ? Math.min(
+                            100,
+                            bankRound((i.qty / i.minStock) * 100, 0),
+                          )
+                        : 100;
+                    const fillClass = i.critical
+                      ? "crit-fill"
+                      : i.warning
+                        ? "warn-fill"
+                        : "ok-fill";
+                    const replQty = Math.max(1, bankRound(i.dailyBurn * 7, 0));
+                    return `
+                    <tr>
+                      <td>
+                        <div class="muted" style="font-size:0.74rem;font-weight:700;">${esc(i.sku)}</div>
+                        <strong>${esc(i.name)}</strong>
+                      </td>
+                      <td><span class="pill info-pill">${esc(i.category)}</span></td>
+                      <td>
+                        <strong>${fmtNum(i.qty, 0)} ${esc(i.unit)}</strong>
+                        <div class="muted" style="font-size:0.76rem;">Mín: ${fmtNum(i.minStock, 0)} ${esc(i.unit)}</div>
+                      </td>
+                      <td>${fmtNum(i.dailyBurn, 1)} ${esc(i.unit)}/d</td>
+                      <td style="min-width:130px;">
+                        <strong>${i.days === 999 ? "—" : fmtNum(i.days, 1) + " dias"}</strong>
+                        <div class="bar-track"><div class="bar-fill ${fillClass}" style="width:${pct}%"></div></div>
+                      </td>
+                      <td>
+                        <strong>${fmtBRL(i.totalValue)}</strong>
+                        <div class="muted" style="font-size:0.75rem;">Unit: ${fmtBRL(i.unitCost)}</div>
+                      </td>
+                      <td>
+                        <span class="pill ${i.critical ? "crit" : i.warning ? "warn" : "ok"}">
+                          ${i.critical ? "RUPTURA ≤ 5 DIAS" : i.warning ? "REPOR EM BREVE" : "NORMAL"}
+                        </span>
+                        ${
+                          i.suggestedBuy > 0
+                            ? `<div class="muted" style="font-size:0.75rem;margin-top:4px;">Comprar +${fmtNum(i.suggestedBuy, 0)} ${esc(i.unit)}</div>`
+                            : ""
+                        }
+                      </td>
+                      <td>
+                        <div class="action-group">
+                          <button class="mini-accent" onclick="restockInventory('${esc(i.id)}', ${replQty})" title="Entrada de compra (+7 dias de giro)">+${fmtNum(replQty, 0)} Entrada</button>
+                          <button class="mini-btn" onclick="consumeInventory('${esc(i.id)}')">-1 Giro</button>
+                          <button class="mini-btn" onclick="requisitionForVehicle('${esc(i.id)}')">Req. Frota</button>
+                          <button class="mini-danger" onclick="deleteInventoryItem('${esc(i.id)}')" title="Remover SKU">Excluir</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      }
+
+      function setWmsFilter(key, val) {
+        state.wmsFilters[key] = val;
+        saveState();
+        renderView();
+      }
+
+      function addInventoryItem() {
+        const skuRaw = (document.getElementById("inv-sku")?.value || "")
+          .trim()
+          .toUpperCase();
+        const name = (document.getElementById("inv-name")?.value || "").trim();
+        const category = document.getElementById("inv-cat")?.value || "Geral";
+        const unit = document.getElementById("inv-unit")?.value || "un";
+        const qty = positiveNum(document.getElementById("inv-qty")?.value, -1);
+        const dailyBurn = positiveNum(
+          document.getElementById("inv-burn")?.value,
+          0,
+        );
+        const minStock = positiveNum(
+          document.getElementById("inv-min")?.value,
+          0,
+        );
+        const unitCost = positiveNum(
+          document.getElementById("inv-cost")?.value,
+          0,
+        );
+
+        if (!name || qty < 0 || dailyBurn <= 0) {
+          toast(
+            "Preencha descrição, saldo válido e giro diário maior que zero.",
+          );
+          return;
+        }
+
+        const sku = skuRaw || "SKU-" + String(state.inventory.length + 101);
+        state.inventory.unshift({
+          id: "I" + Date.now(),
+          sku,
+          name,
+          category,
+          unit,
+          qty,
+          dailyBurn,
+          minStock,
+          unitCost,
+        });
+        logAudit(
+          `Item WMS cadastrado: [${sku}] ${name} (${qty} ${unit})`,
+          "WMS",
+        );
+        saveState();
+        renderView();
+        toast("Item cadastrado no WMS.");
+      }
+
+      function restockInventory(id, amount) {
+        const item = state.inventory.find((x) => x.id === id);
+        if (!item) return;
+        item.qty = bankRound(item.qty + amount, 1);
+        logAudit(
+          `Entrada de estoque em [${esc(item.sku)}] ${esc(item.name)}: +${amount} ${esc(item.unit)} (saldo: ${item.qty})`,
+          "WMS",
+        );
+        saveState();
+        renderView();
+        toast(`Reposição de +${fmtNum(amount, 0)} ${esc(item.unit)} registrada.`);
+      }
+
+      function consumeInventory(id) {
+        const item = state.inventory.find((x) => x.id === id);
+        if (!item) return;
+        item.qty = Math.max(0, bankRound(item.qty - item.dailyBurn, 1));
+        logAudit(
+          `Baixa de giro diário em [${esc(item.sku)}] ${esc(item.name)} (novo saldo: ${item.qty} ${esc(item.unit)})`,
+          "WMS",
+        );
+        saveState();
+        renderView();
+        toast(`Consumo diário registrado para ${esc(item.name)}.`);
+      }
+
+      function requisitionForVehicle(id) {
+        const item = state.inventory.find((x) => x.id === id);
+        if (!item) return;
+        const plate =
+          document.getElementById("wms-req-veh")?.value ||
+          state.fleet[0]?.plate ||
+          "Frota";
+        const reqQty = Math.min(
+          item.qty,
+          Math.max(1, bankRound(item.dailyBurn, 0)),
+        );
+        if (reqQty <= 0) {
+          toast(
+            `Saldo zerado para ${esc(item.name)}. Registre uma entrada primeiro.`,
+          );
+          return;
+        }
+        item.qty = Math.max(0, bankRound(item.qty - reqQty, 1));
+        logAudit(
+          `Requisição WMS: ${reqQty} ${esc(item.unit)} de [${esc(item.sku)}] ${esc(item.name)} alocados para ${plate}`,
+          "WMS / Frota",
+        );
+        saveState();
+        renderView();
+        toast(
+          `Requisição de ${fmtNum(reqQty, 0)} ${esc(item.unit)} vinculada ao veículo ${plate}.`,
+        );
+      }
+
+      function deleteInventoryItem(id) {
+        const item = state.inventory.find((x) => x.id === id);
+        if (!item) return;
+        if (!confirm(`Remover o item [${esc(item.sku)}] ${esc(item.name)} do WMS?`))
+          return;
+        state.inventory = state.inventory.filter((x) => x.id !== id);
+        logAudit(`Item removido do WMS: [${esc(item.sku)}] ${esc(item.name)}`, "WMS");
+        saveState();
+        renderView();
+        toast("Item removido do estoque.");
+      }
+
+      function renderTaxSim(el) {
+        const tc = state.taxConfig;
+        const kmDefault = state.sharedTrip.distanceKm || 1600;
+        const revDefault = tc.freight || state.sharedTrip.lastFreight || 12000;
+
+        el.innerHTML = `
+        <div class="disclaimer">
+          Base normativa de referência: <strong>EC 132/2023</strong>, <strong>LC 214/2025</strong>, <strong>LC 227/2026</strong> e <strong>Resolução do Senado Federal nº 61/2026</strong> (alíquota-padrão 2027 de <strong>10,40% CBS</strong> + <strong>0,05% IBS Estadual</strong> + <strong>0,05% IBS Municipal</strong> = <strong>10,50%</strong>). ICMS (estadual) e ISS (municipal) permanecem vigentes em 2027 e iniciam redução gradual apenas entre 2029 e 2032. Valide alíquotas estaduais e créditos com sua contabilidade.
+        </div>
+
+        <div class="card">
+          <h3>Parâmetros da Operação & Regime Tributário</h3>
+          <div class="form-grid" style="margin-bottom:14px;">
+            <label>Regime da Transportadora
+              <select id="tx-regime" onchange="applyTaxRegimePreset()">
+                <option value="real_2027" ${tc.regime === "real_2027" ? "selected" : ""}>Lucro Real / Regime Regular (Crédito Amplo)</option>
+                <option value="presumido" ${tc.regime === "presumido" ? "selected" : ""}>Lucro Presumido (Pré-2027 3,65% → 2027 Regular)</option>
+                <option value="simples_reg" ${tc.regime === "simples_reg" ? "selected" : ""}>Simples Nacional (Opção Regular IBS/CBS)</option>
+                <option value="simples_std" ${tc.regime === "simples_std" ? "selected" : ""}>Simples Nacional (Recolhimento Único DAS)</option>
+              </select>
+            </label>
+            <label>Âmbito do Transporte
+              <select id="tx-scope" onchange="applyTaxScopePreset()">
+                <option value="inter" ${tc.opScope === "inter" ? "selected" : ""}>Interestadual / Intermunicipal (ICMS + CBS/IBS)</option>
+                <option value="intra" ${tc.opScope === "intra" ? "selected" : ""}>Intramunicipal / Urbano (ISS + CBS/IBS)</option>
+              </select>
+            </label>
+            <label>Receita Bruta do Frete (R$) <input id="tx-rev" type="number" step="0.01" value="${revDefault}" oninput="calcTax()" /></label>
+            <label>Custos Operacionais Diretos (R$) <input id="tx-cost" type="number" step="0.01" value="${tc.opCost}" oninput="calcTax()" /></label>
+            <label>Distância da Viagem (km) <input id="tx-km" type="number" step="1" value="${kmDefault}" oninput="calcTax()" /></label>
+          </div>
+
+          <div class="grid g-3">
+            <div class="sphere-card">
+              <div class="sphere-head">
+                <strong>1. Esfera Federal (União)</strong>
+                <span class="pill info-pill">PIS/Cofins → CBS</span>
+              </div>
+              <label>CBS 2027 (%) — Ref. Senado 10,40%
+                <input id="tx-cbs27" type="number" step="0.05" value="${tc.cbs2027Rate}" oninput="calcTax()" />
+              </label>
+              <label>PIS + Cofins Pré-2027 (%)
+                <input id="tx-pcpre" type="number" step="0.05" value="${tc.pisCofinsPreRate}" oninput="calcTax()" />
+              </label>
+              <div class="muted" style="font-size:0.78rem;">Em 2027, PIS e Cofins são extintos e substituídos pela CBS não cumulativa.</div>
+            </div>
+
+            <div class="sphere-card">
+              <div class="sphere-head">
+                <strong>2. Esfera Estadual (UF)</strong>
+                <span class="pill warn">ICMS + IBS Est.</span>
+              </div>
+              <label>ICMS Vigente (% — 2027 e Pré-2027)
+                <input id="tx-icms-rate" type="number" step="0.1" value="${tc.icmsRate}" oninput="calcTax()" />
+              </label>
+              <label>IBS Estadual 2027 (%) — Ref. 0,05%
+                <input id="tx-ibs-est" type="number" step="0.01" value="${tc.ibsEst2027Rate}" oninput="calcTax()" />
+              </label>
+              <div class="muted" style="font-size:0.78rem;">ICMS permanece integral em 2027; transição gradual começa em 2029.</div>
+            </div>
+
+            <div class="sphere-card">
+              <div class="sphere-head">
+                <strong>3. Esfera Municipal (Município)</strong>
+                <span class="pill info-pill">ISS + IBS Mun.</span>
+              </div>
+              <label>ISS Vigente (% — Frete Intramunicipal)
+                <input id="tx-iss-rate" type="number" step="0.1" value="${tc.issRate}" oninput="calcTax()" />
+              </label>
+              <label>IBS Municipal 2027 (%) — Ref. 0,05%
+                <input id="tx-ibs-mun" type="number" step="0.01" value="${tc.ibsMun2027Rate}" oninput="calcTax()" />
+              </label>
+              <div class="muted" style="font-size:0.78rem;">ISS segue vigente em 2027 nos fretes urbanos; IBS Municipal inicia em 0,05%.</div>
+            </div>
+          </div>
+
+          <h3 style="margin-top:16px;">Base de Insumos Elegíveis para Crédito Tributário (Por Viagem)</h3>
+          <div class="form-grid">
+            <label>Diesel S10 Consumido (R$)
+              <input id="tx-cr-fuel" type="number" step="0.01" value="${tc.fuelCreditBase}" oninput="calcTax()" />
+            </label>
+            <label>Pneus, Peças & Manutenção (R$)
+              <input id="tx-cr-maint" type="number" step="0.01" value="${tc.maintCreditBase}" oninput="calcTax()" />
+            </label>
+            <label>Pedágios & Serviços Vinculados (R$)
+              <input id="tx-cr-toll" type="number" step="0.01" value="${tc.tollCreditBase}" oninput="calcTax()" />
+            </label>
+          </div>
+        </div>
+
+        <div id="tx-out"></div>
+      `;
+        calcTax();
+      }
+
+      function applyTaxRegimePreset() {
+        const regime =
+          document.getElementById("tx-regime")?.value || "real_2027";
+        const pcEl = document.getElementById("tx-pcpre");
+        const cbsEl = document.getElementById("tx-cbs27");
+        const ibsEstEl = document.getElementById("tx-ibs-est");
+        const ibsMunEl = document.getElementById("tx-ibs-mun");
+        if (!pcEl || !cbsEl || !ibsEstEl || !ibsMunEl) return;
+
+        if (regime === "real_2027") {
+          pcEl.value = "9.25";
+          cbsEl.value = "10.40";
+          ibsEstEl.value = "0.05";
+          ibsMunEl.value = "0.05";
+        } else if (regime === "presumido") {
+          pcEl.value = "3.65";
+          cbsEl.value = "10.40";
+          ibsEstEl.value = "0.05";
+          ibsMunEl.value = "0.05";
+        } else if (regime === "simples_reg") {
+          pcEl.value = "0.00";
+          cbsEl.value = "10.40";
+          ibsEstEl.value = "0.05";
+          ibsMunEl.value = "0.05";
+        } else if (regime === "simples_std") {
+          pcEl.value = "0.00";
+          cbsEl.value = "0.00";
+          ibsEstEl.value = "0.00";
+          ibsMunEl.value = "0.00";
+        }
+        calcTax();
+      }
+
+      function applyTaxScopePreset() {
+        const scope = document.getElementById("tx-scope")?.value || "inter";
+        const icmsEl = document.getElementById("tx-icms-rate");
+        const issEl = document.getElementById("tx-iss-rate");
+        if (!icmsEl || !issEl) return;
+        if (scope === "inter") {
+          icmsEl.value = "12.00";
+          issEl.value = "0.00";
+        } else {
+          icmsEl.value = "0.00";
+          issEl.value = "5.00";
+        }
+        calcTax();
+      }
+
+      function calcTax() {
+        const outEl = document.getElementById("tx-out");
+        if (!outEl) return;
+
+        const regime =
+          document.getElementById("tx-regime")?.value || "real_2027";
+        const opScope = document.getElementById("tx-scope")?.value || "inter";
+        const rev = positiveNum(document.getElementById("tx-rev")?.value, 0);
+        const opCost = positiveNum(
+          document.getElementById("tx-cost")?.value,
+          0,
+        );
+        const km = Math.max(
+          1,
+          positiveNum(document.getElementById("tx-km")?.value, 1),
+        );
+
+        const cbs27Rate = positiveNum(
+          document.getElementById("tx-cbs27")?.value,
+          0,
+        );
+        const pcPreRate = positiveNum(
+          document.getElementById("tx-pcpre")?.value,
+          0,
+        );
+        const icmsRate = positiveNum(
+          document.getElementById("tx-icms-rate")?.value,
+          0,
+        );
+        const ibsEstRate = positiveNum(
+          document.getElementById("tx-ibs-est")?.value,
+          0,
+        );
+        const issRate = positiveNum(
+          document.getElementById("tx-iss-rate")?.value,
+          0,
+        );
+        const ibsMunRate = positiveNum(
+          document.getElementById("tx-ibs-mun")?.value,
+          0,
+        );
+
+        const crFuel = positiveNum(
+          document.getElementById("tx-cr-fuel")?.value,
+          0,
+        );
+        const crMaint = positiveNum(
+          document.getElementById("tx-cr-maint")?.value,
+          0,
+        );
+        const crToll = positiveNum(
+          document.getElementById("tx-cr-toll")?.value,
+          0,
+        );
+        const eligibleInputs = crFuel + crMaint + crToll;
+
+        const fedGrossPre = bankRound(rev * (pcPreRate / 100), 2);
+        const fedCreditPre =
+          regime === "real_2027"
+            ? bankRound((crFuel + crMaint) * (pcPreRate / 100), 2)
+            : 0;
+        const fedNetPre = bankRound(Math.max(0, fedGrossPre - fedCreditPre), 2);
+
+        const estGrossPre = bankRound(rev * (icmsRate / 100), 2);
+        const estCreditPre =
+          (regime === "real_2027" || regime === "presumido") && icmsRate > 0
+            ? bankRound(crFuel * (icmsRate / 100), 2)
+            : 0;
+        const estNetPre = bankRound(Math.max(0, estGrossPre - estCreditPre), 2);
+
+        const munNetPre = bankRound(rev * (issRate / 100), 2);
+        const totalTaxPre = bankRound(fedNetPre + estNetPre + munNetPre, 2);
+        const netMarginPre = bankRound(rev - totalTaxPre - opCost, 2);
+        const marginKmPre = bankRound(netMarginPre / km, 2);
+
+        const fedGross27 = bankRound(rev * (cbs27Rate / 100), 2);
+        const estIbsGross27 = bankRound(rev * (ibsEstRate / 100), 2);
+        const munIbsGross27 = bankRound(rev * (ibsMunRate / 100), 2);
+
+        const takesRegularCredit27 = regime !== "simples_std";
+        const fedCredit27 = takesRegularCredit27
+          ? bankRound(eligibleInputs * (cbs27Rate / 100), 2)
+          : 0;
+        const ibsEstCredit27 = takesRegularCredit27
+          ? bankRound(eligibleInputs * (ibsEstRate / 100), 2)
+          : 0;
+        const ibsMunCredit27 = takesRegularCredit27
+          ? bankRound(eligibleInputs * (ibsMunRate / 100), 2)
+          : 0;
+
+        const fedNet27 = bankRound(Math.max(0, fedGross27 - fedCredit27), 2);
+        const icmsNet27 = estNetPre;
+        const ibsEstNet27 = bankRound(
+          Math.max(0, estIbsGross27 - ibsEstCredit27),
+          2,
+        );
+        const estTotalNet27 = bankRound(icmsNet27 + ibsEstNet27, 2);
+
+        const issNet27 = munNetPre;
+        const ibsMunNet27 = bankRound(
+          Math.max(0, munIbsGross27 - ibsMunCredit27),
+          2,
+        );
+        const munTotalNet27 = bankRound(issNet27 + ibsMunNet27, 2);
+
+        const totalTax27 = bankRound(
+          fedNet27 + estTotalNet27 + munTotalNet27,
+          2,
+        );
+        const netMargin27 = bankRound(rev - totalTax27 - opCost, 2);
+        const marginKm27 = bankRound(netMargin27 / km, 2);
+
+        const deltaMargin = bankRound(netMargin27 - netMarginPre, 2);
+        const deltaTax = bankRound(totalTax27 - totalTaxPre, 2);
+        const totalCredit27 = bankRound(
+          fedCredit27 + ibsEstCredit27 + ibsMunCredit27,
+          2,
+        );
+
+        const clientCredit27 = bankRound(
+          fedGross27 + estIbsGross27 + munIbsGross27,
+          2,
+        );
+        const clientCreditPre = fedGrossPre;
+
+        const is2027Active = state.systemMode === "2027";
+        state.taxConfig = {
+          regime,
+          opScope,
+          freight: rev,
+          opCost,
+          fuelCreditBase: crFuel,
+          maintCreditBase: crMaint,
+          tollCreditBase: crToll,
+          cbs2027Rate,
+          ibsEst2027Rate: ibsEstRate,
+          ibsMun2027Rate: ibsMunRate,
+          pisCofinsPreRate: pcPreRate,
+          icmsRate,
+          issRate,
+        };
+        state.sharedTrip.lastFreight = rev;
+        state.sharedTrip.lastNetMargin = is2027Active
+          ? netMargin27
+          : netMarginPre;
+        saveState();
+
+        outEl.innerHTML = `
+        <div class="grid g-4" style="margin-bottom:16px;">
+          <div class="kpi-card ${!is2027Active ? "active-cycle" : ""}">
+            <div class="muted">Margem Líquida Pré-2027</div>
+            <div class="kpi-val">${fmtBRL(netMarginPre)}</div>
+            <div class="kpi-hint">${fmtBRL(marginKmPre)}/km • Tributos: ${fmtBRL(totalTaxPre)}</div>
+          </div>
+          <div class="kpi-card ${is2027Active ? "active-cycle" : ""}">
+            <div class="muted">Margem Líquida 2027 (CBS/IBS)</div>
+            <div class="kpi-val">${fmtBRL(netMargin27)}</div>
+            <div class="kpi-hint">${fmtBRL(marginKm27)}/km • Tributos: ${fmtBRL(totalTax27)}</div>
+          </div>
+          <div class="kpi-card ${deltaMargin >= 0 ? "" : "warn-border"}">
+            <div class="muted">Impacto Líquido (2027 vs. Pré-2027)</div>
+            <div class="kpi-val" style="color:${deltaMargin >= 0 ? "#86efac" : "#fcd34d"}">
+              ${deltaMargin >= 0 ? "+" : ""}${fmtBRL(deltaMargin)}
+            </div>
+            <div class="kpi-hint">Variação carga tributária: ${deltaTax >= 0 ? "+" : ""}${fmtBRL(deltaTax)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="muted">Créditos Recuperados (2027)</div>
+            <div class="kpi-val">${fmtBRL(totalCredit27)}</div>
+            <div class="kpi-hint">Crédito gerado p/ cliente B2B: ${fmtBRL(clientCredit27)}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Comparativo Detalhado por Esfera Governamental (Pré-2027 vs. Operação 2027)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Esfera / Tributo</th>
+                  <th>Regra Pré-2027 (Até 31/12/2026)</th>
+                  <th>Líquido Pré-2027</th>
+                  <th>Regra Operação 2027 (A partir de 01/01/2027)</th>
+                  <th>Líquido 2027</th>
+                  <th>Diferença</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Federal (União)</strong></td>
+                  <td>PIS + Cofins (${fmtNum(pcPreRate, 2)}%) − Crédito (${fmtBRL(fedCreditPre)})</td>
+                  <td><strong>${fmtBRL(fedNetPre)}</strong></td>
+                  <td><strong>PIS/Cofins Extintos</strong> • CBS (${fmtNum(cbs27Rate, 2)}%) − Crédito (${fmtBRL(fedCredit27)})</td>
+                  <td><strong>${fmtBRL(fedNet27)}</strong></td>
+                  <td><span class="pill ${fedNet27 <= fedNetPre ? "ok" : "warn"}">${fedNet27 - fedNetPre >= 0 ? "+" : ""}${fmtBRL(fedNet27 - fedNetPre)}</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Estadual (UF)</strong></td>
+                  <td>ICMS (${fmtNum(icmsRate, 2)}%) − Crédito Diesel (${fmtBRL(estCreditPre)})</td>
+                  <td><strong>${fmtBRL(estNetPre)}</strong></td>
+                  <td>ICMS Vigente (${fmtBRL(icmsNet27)}) + <strong>IBS Estadual (${fmtNum(ibsEstRate, 2)}%)</strong> líq. (${fmtBRL(ibsEstNet27)})</td>
+                  <td><strong>${fmtBRL(estTotalNet27)}</strong></td>
+                  <td><span class="pill ${estTotalNet27 <= estNetPre ? "ok" : "warn"}">${estTotalNet27 - estNetPre >= 0 ? "+" : ""}${fmtBRL(estTotalNet27 - estNetPre)}</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Municipal (Município)</strong></td>
+                  <td>ISS (${fmtNum(issRate, 2)}%) sobre frete urbano</td>
+                  <td><strong>${fmtBRL(munNetPre)}</strong></td>
+                  <td>ISS Vigente (${fmtBRL(issNet27)}) + <strong>IBS Municipal (${fmtNum(ibsMunRate, 2)}%)</strong> líq. (${fmtBRL(ibsMunNet27)})</td>
+                  <td><strong>${fmtBRL(munTotalNet27)}</strong></td>
+                  <td><span class="pill ${munTotalNet27 <= munNetPre ? "ok" : "warn"}">${munTotalNet27 - munNetPre >= 0 ? "+" : ""}${fmtBRL(munTotalNet27 - munNetPre)}</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Total Tributos Apurados</strong></td>
+                  <td>Carga tributária líquida na viagem</td>
+                  <td><strong>${fmtBRL(totalTaxPre)}</strong></td>
+                  <td>Carga tributária líquida (CBS + IBS + ICMS/ISS)</td>
+                  <td><strong>${fmtBRL(totalTax27)}</strong></td>
+                  <td><span class="pill ${deltaTax <= 0 ? "ok" : "warn"}">${deltaTax >= 0 ? "+" : ""}${fmtBRL(deltaTax)}</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Resultado Operacional Líquido</strong></td>
+                  <td>Frete (${fmtBRL(rev)}) − Tributos − Custos (${fmtBRL(opCost)})</td>
+                  <td><strong>${fmtBRL(netMarginPre)}</strong></td>
+                  <td>Frete (${fmtBRL(rev)}) − Tributos − Custos (${fmtBRL(opCost)})</td>
+                  <td><strong>${fmtBRL(netMargin27)}</strong></td>
+                  <td><span class="pill ${deltaMargin >= 0 ? "ok" : "crit"}">${deltaMargin >= 0 ? "+" : ""}${fmtBRL(deltaMargin)}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <h3>O Que Muda na Operação, Caixa e Contratos em 2027</h3>
+          <div class="grid g-3">
+            <div class="sphere-card">
+              <strong>Competitividade Comercial (B2B)</strong>
+              <div class="muted">
+                No Pré-2027, o embarcador aproveitava cerca de <strong>${fmtBRL(clientCreditPre)}</strong> em PIS/Cofins. Em 2027, este CT-e destaca <strong>${fmtBRL(clientCredit27)}</strong> em CBS/IBS para crédito integral do cliente (quando fora do DAS simples).
+              </div>
+            </div>
+            <div class="sphere-card">
+              <strong>Fluxo de Caixa & Split Payment</strong>
+              <div class="muted">
+                A partir de 2027 inicia a retenção financeira automática (<em>Split Payment</em>) de <strong>${fmtBRL(fedNet27 + ibsEstNet27 + ibsMunNet27)}</strong> na liquidação do frete, exigindo ajuste de capital de giro e conciliação bancária.
+              </div>
+            </div>
+            <div class="sphere-card">
+              <strong>Cronograma Oficial até 2033</strong>
+              <div class="muted">
+                <strong>2027:</strong> Fim de PIS/Cofins, CBS cheia (10,40%) e IBS 0,10%.<br/>
+                <strong>2029–2032:</strong> Redução gradual de ICMS e ISS (90% → 60%).<br/>
+                <strong>2033:</strong> Extinção total de ICMS e ISS; IBS e CBS plenos.
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      }
+
+      function renderRouterDiesel(el) {
+        const kmDefault = state.sharedTrip.distanceKm || 950;
+        el.innerHTML = `
+        <div class="card">
+          <h3>Roteirizador & Calculadora Exata de Diesel S10</h3>
+          <div class="form-grid" style="margin-bottom:14px;">
+            <label>Distância (km) <input id="ds-km" type="number" step="1" value="${kmDefault}" oninput="calcDiesel()" /></label>
+            <label>Média (km/L) <input id="ds-kml" type="number" step="0.1" value="2.8" oninput="calcDiesel()" /></label>
+            <label>Preço Diesel S10 (R$/L) <input id="ds-price" type="number" step="0.01" value="6.19" oninput="calcDiesel()" /></label>
+            <label>Pedágios (R$) <input id="ds-toll" type="number" step="0.01" value="420" oninput="calcDiesel()" /></label>
+            <label>Economia Posto Homologado (%) <input id="ds-disc" type="number" step="0.5" value="4" oninput="calcDiesel()" /></label>
+            <button class="secondary" onclick="syncKmFromDiesel()">Aplicar KM nos Demais Módulos</button>
+          </div>
+          <div id="ds-out" class="grid g-4"></div>
+        </div>
+      `;
+        calcDiesel();
+      }
+
+      function syncKmFromDiesel() {
+        const km = positiveNum(document.getElementById("ds-km")?.value, 0);
+        if (km <= 0) return;
+        state.sharedTrip.distanceKm = km;
+        logAudit(
+          `Distância atualizada para ${km} km a partir do Roteirizador`,
+          "Roteirizador",
+        );
+        toast(`Distância de ${fmtNum(km, 0)} km sincronizada.`);
+      }
+
+      function calcDiesel() {
+        const outEl = document.getElementById("ds-out");
+        if (!outEl) return;
+        const km = positiveNum(document.getElementById("ds-km")?.value, 0);
+        const kml = Math.max(
+          0.1,
+          positiveNum(document.getElementById("ds-kml")?.value, 2.8),
+        );
+        const price = positiveNum(
+          document.getElementById("ds-price")?.value,
+          0,
+        );
+        const toll = positiveNum(document.getElementById("ds-toll")?.value, 0);
+        const disc = positiveNum(document.getElementById("ds-disc")?.value, 0);
+        const liters = bankRound(km / kml, 2);
+        const fuelCost = bankRound(liters * price, 2);
+        const savings = bankRound(fuelCost * (disc / 100), 2);
+        const totalDirect = bankRound(fuelCost - savings + toll, 2);
+        const costPerKm = km > 0 ? bankRound(totalDirect / km, 2) : 0;
+        outEl.innerHTML = `
+        <div class="kpi-card"><div class="muted">Litros Necessários</div><div class="kpi-val">${fmtNum(liters, 2)} L</div></div>
+        <div class="kpi-card"><div class="muted">Economia Posto Homologado</div><div class="kpi-val">${fmtBRL(savings)}</div></div>
+        <div class="kpi-card"><div class="muted">Custo Direto Total</div><div class="kpi-val">${fmtBRL(totalDirect)}</div></div>
+        <div class="kpi-card"><div class="muted">Custo por km</div><div class="kpi-val">${fmtBRL(costPerKm)}/km</div></div>
+      `;
+      }
+
+      function renderAntiTheft(el) {
+        const f = getSelectedVehicle();
+        el.innerHTML = `
+        <div class="card">
+          <h3>Escudo Anti-Sinistro & Bloqueio Satelital</h3>
+          <div class="disclaimer" style="margin-bottom:14px;">
+            Simulação operacional de comandos de bloqueio e cerca eletrônica com registro em trilha de auditoria.
+          </div>
+          <div class="form-grid" style="max-width:420px;margin-bottom:12px;">
+            <label>Selecionar Veículo
+              <select onchange="selectVehicle(this.value)">
+                ${state.fleet.map((v) => `<option value="${esc(v.id)}" ${v.id === f.id ? "selected" : ""}>${esc(v.plate)} — ${esc(v.driver)}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+          <p class="muted">Veículo: <strong>${esc(f.plate)}</strong> | Status de bloqueio: <strong>${f.locked ? "IMOBILIZADO (SIMULADO)" : "LIBERADO"}</strong> | Cerca eletrônica: <strong>${f.geofence ? "ATIVA" : "DESATIVADA"}</strong></p>
+          <div class="action-group">
+            <button class="danger" onclick="toggleLock()">${f.locked ? "Liberar Veículo" : "Acionar Bloqueio Remoto"}</button>
+            <button class="secondary" onclick="toggleGeofence()">Alternar Cerca Eletrônica</button>
+            <button class="secondary" onclick="triggerJammerAlert()">Simular Detecção de Jammer</button>
+          </div>
+        </div>
+      `;
+      }
+
+      function toggleLock() {
+        const f = getSelectedVehicle();
+        f.locked = !f.locked;
+        logAudit(
+          `${f.locked ? "Bloqueio remoto acionado" : "Bloqueio remoto removido"} no veículo ${esc(f.plate)}`,
+          "Anti-Sinistro",
+        );
+        renderView();
+        toast(
+          f.locked
+            ? `Bloqueio registrado para ${esc(f.plate)}.`
+            : `Bloqueio removido de ${esc(f.plate)}.`,
+        );
+      }
+
+      function toggleGeofence() {
+        const f = getSelectedVehicle();
+        f.geofence = !f.geofence;
+        logAudit(
+          `Cerca eletrônica ${f.geofence ? "ativada" : "desativada"} para ${esc(f.plate)}`,
+          "Anti-Sinistro",
+        );
+        renderView();
+        toast("Cerca eletrônica atualizada.");
+      }
+
+      function triggerJammerAlert() {
+        const f = getSelectedVehicle();
+        f.status = "Alerta de Rota";
+        logAudit(
+          `ALERTA: Possível sinal de jammer detectado próximo a ${esc(f.plate)}`,
+          "Anti-Sinistro",
+        );
+        renderView();
+        toast("Alerta de jammer registrado na trilha de auditoria.");
+      }
+
+      const AXLE_DEFAULTS = {
+        3: { km: 5.2, loadUnload: 520 },
+        5: { km: 6.4, loadUnload: 680 },
+        6: { km: 7.15, loadUnload: 790 },
+        7: { km: 7.8, loadUnload: 910 },
+        9: { km: 8.95, loadUnload: 1067.06 },
+      };
+
+      function renderAntt(el) {
+        const kmDefault = state.sharedTrip.distanceKm || 800;
+        el.innerHTML = `
+        <div class="card">
+          <h3>Validador de Piso Mínimo ANTT (3 a 9 Eixos)</h3>
+          <div class="disclaimer" style="margin-bottom:14px;">
+            Parâmetros iniciais de referência. Ajuste Coeficiente R$/km e Carga/Descarga conforme a tabela vigente da resolução ANTT aplicável ao tipo de carga.
+          </div>
+          <div class="form-grid" style="margin-bottom:14px;">
+            <label>Eixos
+              <select id="antt-axles" onchange="syncAnttDefaults()">
+                <option value="3">3 Eixos</option>
+                <option value="5">5 Eixos</option>
+                <option value="6" selected>6 Eixos</option>
+                <option value="7">7 Eixos</option>
+                <option value="9">9 Eixos</option>
+              </select>
+            </label>
+            <label>Coeficiente R$/km <input id="antt-rate" type="number" step="0.01" value="7.15" oninput="calcAntt()" /></label>
+            <label>Carga/Descarga (R$) <input id="antt-cc" type="number" step="0.01" value="790" oninput="calcAntt()" /></label>
+            <label>Distância (km) <input id="antt-km" type="number" min="1" value="${kmDefault}" oninput="calcAntt()" /></label>
+            <label>Frete Proposto (R$) <input id="antt-offer" type="number" min="0" step="0.01" value="${state.sharedTrip.lastFreight || 6200}" oninput="calcAntt()" /></label>
+          </div>
+          <div id="antt-out"></div>
+        </div>
+      `;
+        calcAntt();
+      }
+
+      function syncAnttDefaults() {
+        const axles = Number(document.getElementById("antt-axles")?.value || 6);
+        const preset = AXLE_DEFAULTS[axles] || AXLE_DEFAULTS[6];
+        document.getElementById("antt-rate").value = preset.km;
+        document.getElementById("antt-cc").value = preset.loadUnload;
+        calcAntt();
+      }
+
+      function calcAntt() {
+        const outEl = document.getElementById("antt-out");
+        if (!outEl) return;
+        const axles = Number(document.getElementById("antt-axles")?.value || 6);
+        const rateKm = positiveNum(
+          document.getElementById("antt-rate")?.value,
+          0,
+        );
+        const cc = positiveNum(document.getElementById("antt-cc")?.value, 0);
+        const km = positiveNum(document.getElementById("antt-km")?.value, 0);
+        const offer = positiveNum(
+          document.getElementById("antt-offer")?.value,
+          0,
+        );
+        const minFloor = bankRound(km * rateKm + cc, 2);
+        const ok = offer >= minFloor;
+        outEl.innerHTML = `
+        <div class="kpi-card">
+          <div>Parâmetros (${axles} eixos): <strong>${fmtBRL(rateKm)}/km</strong> + carga/descarga <strong>${fmtBRL(cc)}</strong></div>
+          <div>Piso mínimo calculado para ${fmtNum(km, 0)} km: <strong>${fmtBRL(minFloor)}</strong></div>
+          <div style="margin-top:6px;">
+            <span class="pill ${ok ? "ok" : "crit"}">${ok ? "APROVADO — ACIMA DO PISO MÍNIMO" : "BLOQUEADO — ABAIXO DO PISO MÍNIMO"}</span>
+          </div>
+        </div>
+      `;
+      }
+
+      function renderMaintenance(el) {
+        el.innerHTML = `
+        <div class="card">
+          <h3>Manutenção Preditiva & Documentação (Odômetro Satelital)</h3>
+          ${state.fleet
+            .map((f) => {
+              const tireLife = Math.max(
+                5,
+                Math.min(100, bankRound(100 - (f.odometer % 80000) / 800, 0)),
+              );
+              const oilLife = Math.max(
+                5,
+                Math.min(100, bankRound(100 - (f.odometer % 20000) / 200, 0)),
+              );
+              return `
+              <div class="kpi-card" style="margin-top:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <div><strong>${esc(f.plate)}</strong> (${esc(f.driver)}) — Odômetro: ${fmtNum(f.odometer, 0)} km | Tacógrafo & ANTT: <span class="pill ok">Em Dia</span></div>
+                  <button class="secondary" onclick="addOdometerKm('${esc(f.id)}', 1000)">Simular +1.000 km</button>
+                </div>
+                <div style="margin-top:8px;">
+                  <div class="muted">Vida útil estimada de pneus (${tireLife}%)</div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${tireLife}%"></div></div>
+                </div>
+                <div style="margin-top:8px;">
+                  <div class="muted">Troca de óleo preventiva (${oilLife}%)</div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${oilLife}%"></div></div>
+                </div>
+              </div>
+            `;
+            })
+            .join("")}
+        </div>
+      `;
+      }
+
+      function addOdometerKm(id, km) {
+        const f = state.fleet.find((x) => x.id === id);
+        if (!f) return;
+        f.odometer = bankRound(f.odometer + km, 0);
+        logAudit(
+          `Odômetro de ${esc(f.plate)} atualizado para ${f.odometer} km`,
+          "Manutenção",
+        );
+        renderView();
+        toast(`Odômetro de ${esc(f.plate)} atualizado.`);
+      }
+
+      function renderLaborLaw(el) {
+        el.innerHTML = `
+        <div class="card">
+          <h3>Controle de Jornada — Lei 13.103</h3>
+          <p class="muted">Limite de direção contínua: <strong>5h30</strong> (pausa mínima de 30 min) e descanso interjornada de <strong>11h</strong>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Motorista</th><th>Veículo</th><th>Direção Contínua</th><th>Status Legal</th><th>Ações</th></tr></thead>
+              <tbody>
+                ${state.fleet
+                  .map((f) => {
+                    const overLimit = f.continuousHours > 5.5;
+                    const nearLimit = f.continuousHours >= 5.0;
+                    return `
+                    <tr>
+                      <td>${esc(f.driver)}</td>
+                      <td>${esc(f.plate)}</td>
+                      <td>${fmtNum(f.continuousHours, 1)} h</td>
+                      <td><span class="pill ${overLimit ? "crit" : nearLimit ? "warn" : "ok"}">${overLimit ? "LIMITE EXCEDIDO (>5h30)" : nearLimit ? "PAUSA IMINENTE" : "DENTRO DO LIMITE"}</span></td>
+                      <td>
+                        <div class="action-group">
+                          <button class="secondary" onclick="addDrivingHour('${esc(f.id)}')">+1h Direção</button>
+                          <button class="secondary" onclick="resetDriving('${esc(f.id)}')">Registrar Pausa</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      }
+
+      function addDrivingHour(id) {
+        const f = state.fleet.find((x) => x.id === id);
+        if (!f) return;
+        f.continuousHours = bankRound(f.continuousHours + 1.0, 1);
+        logAudit(
+          `+1h de direção registrada para ${esc(f.driver)} (${esc(f.plate)}) — total ${f.continuousHours}h`,
+          "Lei 13.103",
+        );
+        renderView();
+      }
+
+      function resetDriving(id) {
+        const f = state.fleet.find((x) => x.id === id);
+        if (!f) return;
+        f.continuousHours = 0;
+        logAudit(
+          `Pausa regulamentar registrada para ${esc(f.driver)} (${esc(f.plate)})`,
+          "Lei 13.103",
+        );
+        renderView();
+        toast("Jornada contínua zerada após pausa.");
+      }
+
+      function renderCopilot(el) {
+        const modeLabel =
+          state.systemMode === "2027"
+            ? "Operação 2027 (CBS/IBS)"
+            : "Simulação Pré-2027 / Comparativo";
+        el.innerHTML = `
+        <div class="grid g-2">
+          <div class="card">
+            <h3>Diagnóstico Operacional & Disparo WhatsApp</h3>
+            <div class="form-grid" style="margin-bottom:12px;">
+              <label>Tipo de Resumo
+                <select id="cp-template" onchange="buildCopilotMessage()">
+                  <option value="fleet">Panorama Geral da Frota</option>
+                  <option value="vehicle">Status de Veículo Específico</option>
+                  <option value="quote">Resumo da Rota & Última Simulação Fiscal</option>
+                </select>
+              </label>
+              <label>Veículo
+                <select id="cp-veh" onchange="buildCopilotMessage()">
+                  ${state.fleet.map((f) => `<option value="${esc(f.id)}">${esc(f.plate)} — ${esc(f.driver)}</option>`).join("")}
+                </select>
+              </label>
+            </div>
+            <textarea id="wa-msg" rows="9" style="width:100%;"></textarea>
+            <div class="form-grid" style="margin-top:12px;">
+              <label>Cliente <input id="wa-client" value="${state.clientName}" /></label>
+              <label>WhatsApp (DDI+DDD+Número) <input id="wa-phone" value="${state.clientPhone}" /></label>
+              <button class="action" onclick="sendWhatsApp()">Abrir no WhatsApp</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Checklist Operacional (${modeLabel})</h3>
+            <ul style="line-height:1.7;color:var(--muted);">
+              <li>Sincronize a distância da rota na Torre de Controle antes de validar piso ANTT e tributos.</li>
+              <li>Use o módulo 04 para comparar Pré-2027 com Operação 2027 (CBS 10,40% + IBS 0,10% + ICMS/ISS) antes de fechar contratos longos.</li>
+              <li>Monitore motoristas próximos de 5h30 de direção contínua para evitar autuação na Lei 13.103.</li>
+              <li>Reponha itens do WMS com autonomia igual ou inferior a 5 dias.</li>
+            </ul>
+          </div>
+        </div>
+      `;
+        buildCopilotMessage();
+      }
+
+      function buildCopilotMessage() {
+        const tpl = document.getElementById("cp-template")?.value || "fleet";
+        const vehId =
+          document.getElementById("cp-veh")?.value || state.fleet[0]?.id;
+        const veh = state.fleet.find((x) => x.id === vehId) || state.fleet[0];
+        const modeLabel =
+          state.systemMode === "2027"
+            ? "Operação 2027 (CBS/IBS)"
+            : "Simulação Pré-2027";
+        const lowStock = state.inventory.filter(
+          (i) => i.qty / Math.max(0.1, i.dailyBurn) <= 5,
+        );
+        const openLoads = state.returnLoads.filter(
+          (c) => !c.boundVehicle,
+        ).length;
+        const t = state.sharedTrip;
+
+        let lines = [];
+        if (tpl === "vehicle" && veh) {
+          lines = [
+            `PrimeTrack 360 [${modeLabel}] — Boletim do Veículo ${veh.plate}:`,
+            `• Motorista: ${veh.driver}`,
+            `• Trecho: ${veh.originName} → ${veh.destName}`,
+            `• Status atual: ${veh.status} (${veh.sats} satélites | combustível ${fmtNum(veh.fuelPct, 0)}%)`,
+            `• Direção contínua: ${fmtNum(veh.continuousHours, 1)}h (limite Lei 13.103: 5h30)`,
+          ];
+        } else if (tpl === "quote") {
+          lines = [
+            `PrimeTrack 360 [${modeLabel}] — Resumo de Cotação & Margem (${state.clientName}):`,
+            `• Rota referência: ${esc(t.originName)} → ${esc(t.destName)} (${fmtNum(t.distanceKm, 0)} km)`,
+            `• Receita base simulada: ${fmtBRL(t.lastFreight)}`,
+            `• Margem líquida apurada no simulador: ${fmtBRL(t.lastNetMargin)}`,
+            `• Operação validada com rastreamento e monitoramento de jornada.`,
+          ];
+        } else {
+          lines = [
+            `PrimeTrack 360 [${modeLabel}] — Status Operacional (${state.clientName}):`,
+            `• Frota monitorada: ${state.fleet.length} veículos ativos.`,
+            `• Cargas de retorno disponíveis no radar: ${openLoads}.`,
+            `• Itens críticos de estoque (≤ 5 dias): ${lowStock.length ? lowStock.map((x) => x.name).join(", ") : "nenhum"}.`,
+            `• Conformidade ANTT, Lei 13.103 e motor tributário ativos.`,
+          ];
+        }
+        const box = document.getElementById("wa-msg");
+        if (box) box.value = lines.join("\n");
+      }
+
+      function sendWhatsApp() {
+        const phone = (
+          document.getElementById("wa-phone")?.value || ""
+        ).replace(/\D/g, "");
+        const client = (
+          document.getElementById("wa-client")?.value || ""
+        ).trim();
+        const msg = document.getElementById("wa-msg")?.value || "";
+        if (phone.length < 10) {
+          toast("Informe um número de WhatsApp válido com DDI e DDD.");
+          return;
+        }
+        state.clientPhone = phone;
+        state.clientName = client || state.clientName;
+        logAudit(
+          `Resumo operacional enviado via WhatsApp para ${state.clientName}`,
+          "Copiloto IA",
+        );
+        saveState();
+        const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+
+      function exportBackup() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], {
+          type: "application/json",
+        });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "primetrack360-backup.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        logAudit("Backup JSON exportado", "Sistema");
+        toast("Backup exportado.");
+      }
+
+      function importBackup(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) { toast("Arquivo maior que 2 MB."); event.target.value=""; return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result));
+            if (
+              !Array.isArray(data.fleet) ||
+              !Array.isArray(data.inventory) ||
+              !Array.isArray(data.returnLoads)
+            ) {
+              throw new Error("Estrutura JSON inválida ou incompleta.");
+            }
+            state = {
+              ...deepClone(DEFAULT_STATE),
+              ...data,
+              wmsFilters: {
+                ...deepClone(DEFAULT_STATE.wmsFilters),
+                ...(data.wmsFilters || {}),
+              },
+              taxConfig: {
+                ...deepClone(DEFAULT_STATE.taxConfig),
+                ...(data.taxConfig || {}),
+              },
+              sharedTrip: {
+                ...deepClone(DEFAULT_STATE.sharedTrip),
+                ...(data.sharedTrip || {}),
+              },
+              returnLoads: data.returnLoads.map((item, i) =>
+                normalizeReturnLoad(item, i),
+              ),
+              inventory: data.inventory.map((item, i) =>
+                normalizeInventoryItem(item, i),
+              ),
+            };
+            saveState();
+            logAudit("Estado restaurado via arquivo JSON", "Sistema");
+            renderNav();
+            renderView();
+            toast("Backup restaurado com sucesso.");
+          } catch (err) {
+            toast("Erro ao restaurar JSON: " + err.message);
+          } finally {
+            event.target.value = "";
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function resetDefaultState() {
+        if (
+          !confirm(
+            "Deseja restaurar os dados iniciais padrão do PrimeTrack 360?",
+          )
+        )
+          return;
+        localStorage.removeItem(STORAGE_KEY);
+        state = deepClone(DEFAULT_STATE);
+        saveState();
+        renderNav();
+        renderView();
+        toast("Dados padrão restaurados.");
+      }
+
+      renderNav();
+      renderView();
+    </script>
+
+    <script id="primetrack-fase2-core">
+      (() => {
+        const STORAGE_KEYS = {
+          alerts: "pt360_alerts_v2",
+          audit: "pt360_audit_v2",
+        };
+
+        const SLA_MINUTES = { P1: 5, P2: 15, P3: 60 };
+
+        const load = (key, fallback = []) => {
+          try {
+            return JSON.parse(localStorage.getItem(key)) ?? fallback;
+          } catch {
+            return fallback;
+          }
+        };
+
+        const save = (key, data) =>
+          localStorage.setItem(key, JSON.stringify(data));
+
+        // 1) LOG DE AUDITORIA IMUTÁVEL (APPEND-ONLY)
+        const PT_AUDIT = {
+          list() {
+            return load(STORAGE_KEYS.audit, []);
+          },
+          log({
+            usuario = "Admin / CEO",
+            perfil = "ADMIN",
+            modulo,
+            acao,
+            entidade,
+            anterior = null,
+            novo = null,
+          }) {
+            const logs = this.list();
+            const entry = {
+              id: "AUD-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+              timestamp_utc: new Date().toISOString(),
+              usuario,
+              perfil,
+              modulo,
+              acao,
+              entidade,
+              valor_anterior: anterior,
+              valor_novo: novo,
+            };
+            logs.unshift(entry);
+            save(STORAGE_KEYS.audit, logs.slice(0, 1000)); // mantém os 1.000 mais recentes
+            return entry;
+          },
+        };
+
+        // 2) CENTRAL DE ALERTAS INTELIGENTES COM SLA
+        const PT_ALERTS = {
+          list() {
+            return load(STORAGE_KEYS.alerts, []);
+          },
+          create({
+            tipo,
+            severidade = "P2",
+            veiculo_id = "N/A",
+            rota_id = "N/A",
+            descricao,
+          }) {
+            const now = new Date();
+            const slaMin = SLA_MINUTES[severidade] ?? 15;
+            const slaLimit = new Date(now.getTime() + slaMin * 60000);
+
+            const alert = {
+              id: "ALT-" + Date.now().toString().slice(-6),
+              tipo,
+              severidade, // P1 | P2 | P3
+              status: "ABERTO", // ABERTO | EM_TRATATIVA | RESOLVIDO | FECHADO
+              veiculo_id,
+              rota_id,
+              descricao,
+              criado_em: now.toISOString(),
+              sla_limite_em: slaLimit.toISOString(),
+              responsavel: null,
+              observacao_tratativa: "",
+              resolvido_em: null,
+            };
+
+            const alerts = this.list();
+            alerts.unshift(alert);
+            save(STORAGE_KEYS.alerts, alerts);
+            PT_AUDIT.log({
+              modulo: "ALERTAS_SLA",
+              acao: "CREATE",
+              entidade: alert.id,
+              novo: { tipo, severidade, veiculo_id },
+            });
+            renderPhase2Panel();
+            return alert;
+          },
+          transition(
+            id,
+            nextStatus,
+            responsavel = "Operador Torre",
+            observacao = "",
+          ) {
+            const alerts = this.list();
+            const idx = alerts.findIndex((a) => a.id === id);
+            if (idx === -1) return null;
+
+            const anterior = {
+              status: alerts[idx].status,
+              responsavel: alerts[idx].responsavel,
+            };
+            alerts[idx].status = nextStatus;
+            alerts[idx].responsavel = responsavel;
+            if (observacao) alerts[idx].observacao_tratativa = observacao;
+            if (nextStatus === "RESOLVIDO" || nextStatus === "FECHADO") {
+              alerts[idx].resolvido_em = new Date().toISOString();
+            }
+
+            save(STORAGE_KEYS.alerts, alerts);
+            PT_AUDIT.log({
+              usuario: responsavel,
+              modulo: "ALERTAS_SLA",
+              acao: nextStatus === "EM_TRATATIVA" ? "ACK" : "UPDATE",
+              entidade: id,
+              anterior,
+              novo: { status: nextStatus, observacao },
+            });
+            renderPhase2Panel();
+            return alerts[idx];
+          },
+          slaRemainingText(alert) {
+            if (alert.status === "RESOLVIDO" || alert.status === "FECHADO")
+              return "CONCLUÍDO";
+            const diffMs = new Date(alert.sla_limite_em).getTime() - Date.now();
+            const min = Math.ceil(diffMs / 60000);
+            return min >= 0
+              ? `${min} min restantes`
+              : `ESTOURADO (${Math.abs(min)} min)`;
+          },
+        };
+
+        // 3) EXPORTAÇÃO EXECUTIVA (CSV UTF-8 BOM / JSON v2.0 / PDF)
+        const PT_EXPORT = {
+          toCSV(rows, filename = "primetrack360_relatorio.csv") {
+            if (!rows?.length) return alert("Nenhum dado para exportar.");
+            const headers = Object.keys(rows[0]);
+            const escape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+            const csv = [
+              headers.join(";"), // ponto e vírgula abre direto em colunas no Excel BR
+              ...rows.map((r) =>
+                headers
+                  .map((h) =>
+                    escape(
+                      typeof r[h] === "object" ? JSON.stringify(r[h]) : r[h],
+                    ),
+                  )
+                  .join(";"),
+              ),
+            ].join("\r\n");
+
+            const blob = new Blob(["\uFEFF" + csv], {
+              type: "text/csv;charset=utf-8;",
+            });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+            PT_AUDIT.log({
+              modulo: "EXPORTACAO",
+              acao: "EXPORT",
+              entidade: filename,
+            });
+          },
+          snapshotJSON() {
+            const payload = {
+              schemaVersion: "2.0",
+              exportedAt: new Date().toISOString(),
+              alerts: PT_ALERTS.list(),
+              audit: PT_AUDIT.list(),
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], {
+              type: "application/json",
+            });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `primetrack360_backup_v2_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            PT_AUDIT.log({
+              modulo: "BACKUP",
+              acao: "EXPORT",
+              entidade: "snapshot_v2.json",
+            });
+          },
+          printPDF() {
+            PT_AUDIT.log({
+              modulo: "EXPORTACAO",
+              acao: "EXPORT",
+              entidade: "PDF_IMPRESSAO",
+            });
+            window.print();
+          },
+        };
+
+        // PAINEL FLUTUANTE / EMBUTIDO DA FASE 2 (ZERO CONFLITO COM O LAYOUT ATUAL)
+        function ensurePhase2UI() {
+          if (document.getElementById("pt360-fase2-panel")) return;
+          const panel = document.createElement("section");
+          panel.id = "pt360-fase2-panel";
+          panel.style.cssText =
+            "margin:0;padding:18px;border-radius:14px;background:#0f172a;border:1px solid #334155;color:#f8fafc;font-family:system-ui,sans-serif;";
+          panel.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0;font-size:16px;color:#38bdf8;">Fase 2 — Central de Alertas SLA & Auditoria Executiva</h3>
+          <small style="color:#94a3b8;">Persistência local ativa • Pronto para sincronizar com Turso na Fase 4</small>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button id="btn-pt-demo-p1" style="background:#dc2626;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;">+ Simular P1</button>
+          <button id="btn-pt-csv-alerts" style="background:#0284c7;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;">Exportar Alertas CSV</button>
+          <button id="btn-pt-csv-audit" style="background:#334155;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;">Exportar Auditoria CSV</button>
+          <button id="btn-pt-json" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;">Backup JSON v2</button>
+          <button id="btn-pt-pdf" style="background:#059669;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;">Imprimir PDF</button>
+        </div>
+      </div>
+      <div id="pt360-alerts-list" style="display:grid;gap:8px;margin-bottom:14px;"></div>
+      <div style="font-size:12px;color:#94a3b8;" id="pt360-audit-summary"></div>
+    `;
+          (document.querySelector('main')||document.body).appendChild(panel);
+
+          document.getElementById("btn-pt-demo-p1").onclick = () =>
+            PT_ALERTS.create({
+              tipo: "DESVIO_ROTA",
+              severidade: "P1",
+              veiculo_id: "PT-360-01",
+              rota_id: "SP-RJ-04",
+              descricao:
+                "Veículo saiu 6,4 km do corredor autorizado na Rod. Presidente Dutra.",
+            });
+          document.getElementById("btn-pt-csv-alerts").onclick = () =>
+            PT_EXPORT.toCSV(PT_ALERTS.list(), "primetrack360_alertas_sla.csv");
+          document.getElementById("btn-pt-csv-audit").onclick = () =>
+            PT_EXPORT.toCSV(PT_AUDIT.list(), "primetrack360_auditoria.csv");
+          document.getElementById("btn-pt-json").onclick = () =>
+            PT_EXPORT.snapshotJSON();
+          document.getElementById("btn-pt-pdf").onclick = () =>
+            PT_EXPORT.printPDF();
+        }
+
+        function renderPhase2Panel() {
+          ensurePhase2UI();
+          const listEl = document.getElementById("pt360-alerts-list");
+          const auditEl = document.getElementById("pt360-audit-summary");
+          const alerts = PT_ALERTS.list();
+
+          if (!alerts.length) {
+            listEl.innerHTML = `<div style="padding:12px;background:#1e293b;border-radius:8px;color:#94a3b8;font-size:13px;">Nenhum alerta registrado ainda. Clique em <b>+ Simular P1</b> para testar o fluxo de SLA.</div>`;
+          } else {
+            const badge = { P1: "#dc2626", P2: "#ea580c", P3: "#0284c7" };
+            listEl.innerHTML = alerts
+              .slice(0, 6)
+              .map(
+                (a) => `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#1e293b;border-left:4px solid ${badge[a.severidade] || "#64748b"};border-radius:8px;font-size:13px;">
+          <div>
+            <b style="color:#fff;">[${a.severidade}] ${a.tipo}</b> • ${a.veiculo_id} (${a.rota_id})<br>
+            <span style="color:#cbd5e1;">${a.descricao}</span><br>
+            <small style="color:#94a3b8;">Status: <b>${esc(a.status)}</b> | SLA: <b>${PT_ALERTS.slaRemainingText(a)}</b></small>
+          </div>
+          <div style="display:flex;gap:6px;">
+            ${a.status === "ABERTO" ? `<button onclick="window.PT_ALERTS.transition('${a.id}','EM_TRATATIVA','Operador Torre','Assumido pela mesa')" style="background:#f59e0b;color:#111;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px;">Assumir (ACK)</button>` : ""}
+            ${a.status === "EM_TRATATIVA" ? `<button onclick="window.PT_ALERTS.transition('${a.id}','RESOLVIDO','Operador Torre','Rota normalizada')" style="background:#10b981;color:#fff;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px;">Resolver</button>` : ""}
+          </div>
+        </div>
+      `,
+              )
+              .join("");
+          }
+
+          const logs = PT_AUDIT.list();
+          auditEl.textContent = `Auditoria imutável: ${logs.length} evento(s) registrado(s). Último: ${logs[0] ? `${logs[0].acao} em ${logs[0].entidade} (${logs[0].timestamp_utc})` : "—"}`;
+        }
+
+        // Expor globalmente para uso pelos outros módulos e pela Fase 3 (Geofencing / ETA)
+        window.PT_ALERTS = PT_ALERTS;
+        window.PT_AUDIT = PT_AUDIT;
+        window.PT_EXPORT = PT_EXPORT;
+
+        document.addEventListener("DOMContentLoaded", renderPhase2Panel);
+      })();
+    </script>
+    <script id="primetrack-fase3-core">
+      (() => {
+        const STORAGE_KEYS = {
+          lang: "pt360_lang_v3",
+          zones: "pt360_geofences_v3",
+          showZones: "pt360_show_zones_v3",
+        };
+
+        const DICT = {
+          "pt-BR": {
+            title: "Fase 3 — i18n Global, Cercas Eletrônicas & ETA Dinâmico",
+            subtitle:
+              "Formatação Intl automática • Zonas de risco/apoio • Previsão com Lei 13.103",
+            toggleZones: "Alternar Cercas",
+            simEntry: "Simular Entrada em Risco",
+            calcEta: "Recalcular ETA",
+            onTime: "No Prazo",
+            warning: "Atenção",
+            delayRisk: "Risco de Atraso",
+            unitDist: "km",
+            unitFuel: "L",
+            unitMass: "t",
+          },
+          "en-US": {
+            title: "Phase 3 — Global i18n, Geofencing & Dynamic ETA",
+            subtitle:
+              "Automatic Intl formatting • Risk/support zones • Rest-law aware forecast",
+            toggleZones: "Toggle Geofences",
+            simEntry: "Simulate Risk Entry",
+            calcEta: "Recalculate ETA",
+            onTime: "On Time",
+            warning: "Watch",
+            delayRisk: "Delay Risk",
+            unitDist: "mi",
+            unitFuel: "gal",
+            unitMass: "lb",
+          },
+          "es-ES": {
+            title: "Fase 3 — i18n Global, Geocercas & ETA Dinámico",
+            subtitle:
+              "Formato Intl automático • Zonas de riesgo/apoyo • Previsión con descanso",
+            toggleZones: "Alternar Geocercas",
+            simEntry: "Simular Entrada a Riesgo",
+            calcEta: "Recalcular ETA",
+            onTime: "A Tiempo",
+            warning: "Atención",
+            delayRisk: "Riesgo de Retraso",
+            unitDist: "km",
+            unitFuel: "L",
+            unitMass: "t",
+          },
+        };
+
+        const DEFAULT_ZONES = [
+          {
+            id: "Z-CD-01",
+            nome: "CD Cajamar",
+            tipo: "CD",
+            lat: -23.35,
+            lon: -46.87,
+            raio_km: 5,
+            alerta: "P3",
+          },
+          {
+            id: "Z-APOIO-02",
+            nome: "Posto Graal Dutra",
+            tipo: "APOIO",
+            lat: -23.18,
+            lon: -45.88,
+            raio_km: 3,
+            alerta: "P3",
+          },
+          {
+            id: "Z-RISCO-03",
+            nome: "Trecho Crítico Serra",
+            tipo: "RISCO",
+            lat: -22.88,
+            lon: -43.35,
+            raio_km: 4,
+            alerta: "P1",
+          },
+        ];
+
+        const load = (k, fb) => {
+          try {
+            return JSON.parse(localStorage.getItem(k)) ?? fb;
+          } catch {
+            return fb;
+          }
+        };
+        const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+        const PT_I18N = {
+          getLang() {
+            return localStorage.getItem(STORAGE_KEYS.lang) || "pt-BR";
+          },
+          setLang(lang) {
+            if (!DICT[lang]) return;
+            const anterior = this.getLang();
+            localStorage.setItem(STORAGE_KEYS.lang, lang);
+            window.PT_AUDIT?.log({
+              modulo: "I18N",
+              acao: "UPDATE",
+              entidade: "idioma",
+              anterior,
+              novo: lang,
+            });
+            renderPhase3Panel();
+          },
+          t(key) {
+            const lang = this.getLang();
+            return DICT[lang]?.[key] ?? DICT["pt-BR"][key] ?? key;
+          },
+          formatCurrency(value) {
+            const lang = this.getLang();
+            const cfg =
+              lang === "en-US"
+                ? { locale: "en-US", currency: "USD", rate: 0.18 }
+                : lang === "es-ES"
+                  ? { locale: "es-ES", currency: "EUR", rate: 0.17 }
+                  : { locale: "pt-BR", currency: "BRL", rate: 1 };
+            return new Intl.NumberFormat(cfg.locale, {
+              style: "currency",
+              currency: cfg.currency,
+            }).format(value * cfg.rate);
+          },
+          formatDateTime(iso) {
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return "—";
+            return new Intl.DateTimeFormat(this.getLang(), {
+              dateStyle: "short",
+              timeStyle: "short",
+            }).format(d);
+          },
+          formatDistanceKm(km) {
+            const isMiles = this.getLang() === "en-US";
+            const val = isMiles ? km * 0.621371 : km;
+            return `${val.toFixed(1)} ${this.t("unitDist")}`;
+          },
+        };
+
+        function haversineKm(lat1, lon1, lat2, lon2) {
+          const R = 6371;
+          const toRad = (d) => (d * Math.PI) / 180;
+          const dLat = toRad(lat2 - lat1);
+          const dLon = toRad(lon2 - lon1);
+          const a =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) *
+              Math.cos(toRad(lat2)) *
+              Math.sin(dLon / 2) ** 2;
+          return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        const PT_GEO_ETA = {
+          zones() {
+            const cur = load(STORAGE_KEYS.zones, null);
+            if (!cur) {
+              save(STORAGE_KEYS.zones, DEFAULT_ZONES);
+              return DEFAULT_ZONES;
+            }
+            return cur;
+          },
+          checkPoint(veiculo_id, rota_id, lat, lon) {
+            const hits = [];
+            for (const z of this.zones()) {
+              const dist = haversineKm(lat, lon, z.lat, z.lon);
+              if (dist <= z.raio_km) {
+                hits.push({ zone: z, dist_km: Number(dist.toFixed(2)) });
+                window.PT_ALERTS?.create({
+                  tipo: z.tipo === "RISCO" ? "ZONA_RISCO" : "CERCA_ELETRONICA",
+                  severidade: z.alerta,
+                  veiculo_id,
+                  rota_id,
+                  descricao: `${z.nome} (${z.tipo}) a ${dist.toFixed(1)} km do ponto monitorado.`,
+                });
+              }
+            }
+            return hits;
+          },
+          calcETA({
+            distanciaRestanteKm,
+            velocidadeMediaKmh,
+            paradasObrigatoriasMin,
+            janelaEntregaIso,
+          }) {
+            const vel = Math.max(velocidadeMediaKmh || 65, 15);
+            const viagemMin = (distanciaRestanteKm / vel) * 60;
+            const etaMs =
+              Date.now() + (viagemMin + (paradasObrigatoriasMin || 0)) * 60000;
+            const margemMin = Math.round(
+              (new Date(janelaEntregaIso).getTime() - etaMs) / 60000,
+            );
+            const status =
+              margemMin > 30
+                ? "ON_TIME"
+                : margemMin >= 0
+                  ? "WARNING"
+                  : "DELAY_RISK";
+            return { etaIso: new Date(etaMs).toISOString(), margemMin, status };
+          },
+        };
+
+        function ensurePhase3UI() {
+          if (document.getElementById("pt360-fase3-panel")) return;
+          const panel = document.createElement("section");
+          panel.id = "pt360-fase3-panel";
+          panel.style.cssText =
+            "margin:0;padding:18px;border-radius:14px;background:#0b1324;border:1px solid #1e3a5f;color:#f8fafc;font-family:system-ui,sans-serif;";
+          panel.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <div>
+          <h3 id="pt3-title" style="margin:0;font-size:16px;color:#34d399;"></h3>
+          <small id="pt3-subtitle" style="color:#94a3b8;"></small>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <select id="pt3-lang" style="background:#1e293b;color:#fff;border:1px solid #475569;padding:6px 10px;border-radius:8px;font-size:12px;">
+            <option value="pt-BR">PT-BR</option>
+            <option value="en-US">EN-US</option>
+            <option value="es-ES">ES-ES</option>
+          </select>
+          <button id="btn-pt3-zones" style="background:#0f766e;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;"></button>
+          <button id="btn-pt3-risk" style="background:#b91c1c;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;"></button>
+          <button id="btn-pt3-eta" style="background:#2563eb;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;"></button>
+        </div>
+      </div>
+      <div id="pt3-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
+    `;
+          const anchor = document.getElementById("pt360-fase2-panel");
+          if (anchor) anchor.insertAdjacentElement("afterend", panel);
+          else (document.querySelector('main')||document.body).appendChild(panel);
+
+          const sel = document.getElementById("pt3-lang");
+          sel.value = PT_I18N.getLang();
+          sel.onchange = (e) => PT_I18N.setLang(e.target.value);
+
+          document.getElementById("btn-pt3-zones").onclick = () => {
+            const next = !load(STORAGE_KEYS.showZones, true);
+            save(STORAGE_KEYS.showZones, next);
+            window.PT_AUDIT?.log({
+              modulo: "GEOFENCING",
+              acao: "UPDATE",
+              entidade: "visibilidade_zonas",
+              novo: next,
+            });
+            renderPhase3Panel();
+          };
+
+          document.getElementById("btn-pt3-risk").onclick = () => {
+            PT_GEO_ETA.checkPoint("PT-360-04", "RJ-SP-09", -22.88, -43.35);
+          };
+
+          document.getElementById("btn-pt3-eta").onclick = () => {
+            const res = PT_GEO_ETA.calcETA({
+              distanciaRestanteKm: 240,
+              velocidadeMediaKmh: 62,
+              paradasObrigatoriasMin: 45,
+              janelaEntregaIso: new Date(
+                Date.now() + 3.5 * 3600000,
+              ).toISOString(),
+            });
+            window.PT_AUDIT?.log({
+              modulo: "ETA_DINAMICO",
+              acao: "UPDATE",
+              entidade: "PT-360-01",
+              novo: res,
+            });
+            renderPhase3Panel(res);
+          };
+        }
+
+        function renderPhase3Panel(lastEta = null) {
+          ensurePhase3UI();
+          document.getElementById("pt3-title").textContent = PT_I18N.t("title");
+          document.getElementById("pt3-subtitle").textContent =
+            PT_I18N.t("subtitle");
+          document.getElementById("btn-pt3-zones").textContent =
+            `${PT_I18N.t("toggleZones")}: ${load(STORAGE_KEYS.showZones, true) ? "ON" : "OFF"}`;
+          document.getElementById("btn-pt3-risk").textContent =
+            PT_I18N.t("simEntry");
+          document.getElementById("btn-pt3-eta").textContent =
+            PT_I18N.t("calcEta");
+
+          const eta =
+            lastEta ||
+            PT_GEO_ETA.calcETA({
+              distanciaRestanteKm: 185,
+              velocidadeMediaKmh: 68,
+              paradasObrigatoriasMin: 30,
+              janelaEntregaIso: new Date(
+                Date.now() + 5 * 3600000,
+              ).toISOString(),
+            });
+
+          const statusLabel =
+            eta.status === "ON_TIME"
+              ? PT_I18N.t("onTime")
+              : eta.status === "WARNING"
+                ? PT_I18N.t("warning")
+                : PT_I18N.t("delayRisk");
+          const zones = PT_GEO_ETA.zones();
+
+          document.getElementById("pt3-cards").innerHTML = `
+      <div style="padding:12px;background:#111c33;border-radius:10px;font-size:13px;">
+        <div style="color:#94a3b8;">ETA Dinâmico (PT-360-01)</div>
+        <div style="font-size:16px;font-weight:700;margin:4px 0;">${PT_I18N.formatDateTime(eta.etaIso)}</div>
+        <div>Status: <b>${statusLabel}</b> (${eta.margemMin} min)</div>
+      </div>
+      <div style="padding:12px;background:#111c33;border-radius:10px;font-size:13px;">
+        <div style="color:#94a3b8;">Simulação de Custo / Distância</div>
+        <div style="font-size:16px;font-weight:700;margin:4px 0;">${PT_I18N.formatCurrency(14850)}</div>
+        <div>Trecho base: <b>${PT_I18N.formatDistanceKm(420)}</b></div>
+      </div>
+      <div style="padding:12px;background:#111c33;border-radius:10px;font-size:13px;">
+        <div style="color:#94a3b8;">Cercas Ativas</div>
+        <div style="font-size:16px;font-weight:700;margin:4px 0;">${zones.length} zonas</div>
+        <div>${zones.map((z) => z.nome).join(" • ")}</div>
+      </div>
+    `;
+        }
+
+        window.PT_I18N = PT_I18N;
+        window.PT_GEO_ETA = PT_GEO_ETA;
+
+        document.addEventListener("DOMContentLoaded", renderPhase3Panel);
+      })();
+    </script>
+    <script id="primetrack-appwrite-adapter">
+      (() => {
+        const CFG_KEY = "pt360_appwrite_cfg_v1";
+
+        const loadCfg = () => {
+          try {
+            return JSON.parse(localStorage.getItem(CFG_KEY)) || {};
+          } catch {
+            return {};
+          }
+        };
+
+        const saveCfg = (cfg) =>
+          localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+
+        function loadSdk() {
+          return new Promise((resolve, reject) => {
+            if (window.Appwrite?.Client) return resolve(window.Appwrite);
+            const s = document.createElement("script");
+            s.src = "https://cdn.jsdelivr.net/npm/appwrite@16.0.2";
+            s.onload = () =>
+              window.Appwrite?.Client
+                ? resolve(window.Appwrite)
+                : reject(new Error("SDK Appwrite indisponível"));
+            s.onerror = () =>
+              reject(new Error("Falha ao carregar SDK Appwrite"));
+            document.head.appendChild(s);
+          });
+        }
+
+        const PT_APPWRITE = {
+          client: null,
+          account: null,
+          databases: null,
+
+          configure({ endpoint, projectId, databaseId, collections }) {
+            const cfg = {
+              endpoint: endpoint?.trim(),
+              projectId: projectId?.trim(),
+              databaseId: databaseId?.trim(),
+              collections,
+            };
+            saveCfg(cfg);
+            this.client = null;
+            window.PT_AUDIT?.log({
+              modulo: "APPWRITE",
+              acao: "CONFIG",
+              entidade: projectId || "local",
+            });
+            return cfg;
+          },
+
+          async init() {
+            const cfg = loadCfg();
+            if (!cfg.endpoint || !cfg.projectId) {
+              return { ok: false, reason: "NOT_CONFIGURED" };
+            }
+            const Appwrite = await loadSdk();
+            const client = new Appwrite.Client()
+              .setEndpoint(cfg.endpoint)
+              .setProject(cfg.projectId);
+            this.client = client;
+            this.account = new Appwrite.Account(client);
+            this.databases = new Appwrite.Databases(client);
+            return { ok: true, cfg };
+          },
+
+          async login(email, password) {
+            const init = await this.init();
+            if (!init.ok) return init;
+            const session = await this.account.createEmailPasswordSession(
+              email,
+              password,
+            );
+            const user = await this.account.get();
+            const role = user.prefs?.role || "OPERATOR";
+            const tenant_id = user.prefs?.tenant_id || "TENANT-BR-01";
+            window.PT_AUTH?.setSession({ tenant_id, user: user.email, role });
+            return { ok: true, user, session };
+          },
+
+          async logout() {
+            if (!this.account) return { ok: true };
+            await this.account.deleteSession("current");
+            window.PT_AUDIT?.log({
+              modulo: "APPWRITE",
+              acao: "LOGOUT",
+              entidade: "current",
+            });
+            return { ok: true };
+          },
+
+          async syncQueue() {
+            const queue = window.PT_SYNC?.queue() || [];
+            if (!queue.length) return { ok: true, synced: 0 };
+
+            if (!navigator.onLine) {
+              return { ok: false, reason: "OFFLINE", queued: queue.length };
+            }
+
+            const init = await this.init();
+            if (!init.ok) {
+              return {
+                ok: false,
+                reason: "NOT_CONFIGURED",
+                queued: queue.length,
+              };
+            }
+
+            const { databaseId, collections = {} } = init.cfg;
+            const Appwrite = window.Appwrite;
+            let synced = 0;
+
+            for (const op of queue) {
+              const colId = collections[op.entity] || collections.audit_log;
+              if (!databaseId || !colId) continue;
+
+              const perms = [
+                Appwrite.Permission.read(Appwrite.Role.team(op.tenant_id)),
+                Appwrite.Permission.update(
+                  Appwrite.Role.team(op.tenant_id, "admin"),
+                ),
+                Appwrite.Permission.delete(
+                  Appwrite.Role.team(op.tenant_id, "admin"),
+                ),
+              ];
+
+              try {
+                await this.databases.createDocument(
+                  databaseId,
+                  colId,
+                  Appwrite.ID.unique(),
+                  {
+                    tenant_id: op.tenant_id,
+                    role: op.role,
+                    entity: op.entity,
+                    payload: JSON.stringify(op.payload || {}),
+                    queued_at: op.queued_at,
+                  },
+                  perms,
+                );
+                synced++;
+              } catch (err) {
+                window.PT_AUDIT?.log({
+                  modulo: "APPWRITE",
+                  acao: "SYNC_ERROR",
+                  entidade: op.op_id,
+                  novo: { message: err?.message || String(err) },
+                });
+                return {
+                  ok: false,
+                  synced,
+                  remaining: queue.length - synced,
+                  error: err,
+                };
+              }
+            }
+
+            localStorage.setItem("pt360_sync_queue_v4", JSON.stringify([]));
+            window.PT_AUDIT?.log({
+              modulo: "APPWRITE",
+              acao: "SYNC_OK",
+              entidade: `ops:${synced}`,
+            });
+            return { ok: true, synced };
+          },
+        };
+
+        window.PT_APPWRITE = PT_APPWRITE;
+      })();
+    </script>
+    <script id="primetrack-appwrite-ui">
+      (() => {
+        const mount = () => {
+          if (!new URLSearchParams(location.search).has("admin")) return;
+          const anchor = document.getElementById("pt360-fase3-panel") || document.querySelector("main");
+          if (!anchor || document.getElementById("pt360-appwrite-bar")) return;
+
+          const bar = document.createElement("div");
+          bar.id = "pt360-appwrite-bar";
+          bar.style.cssText =
+            "margin-top:12px;padding-top:12px;border-top:1px solid #374151;display:flex;flex-wrap:wrap;gap:8px;align-items:center;";
+          bar.innerHTML = `
+      <input id="aw-endpoint" placeholder="Endpoint (ex: https://cloud.appwrite.io/v1)" style="background:#1f2937;color:#fff;border:1px solid #4b5563;padding:6px 9px;border-radius:8px;font-size:12px;width:230px;">
+      <input id="aw-project" placeholder="Project ID" style="background:#1f2937;color:#fff;border:1px solid #4b5563;padding:6px 9px;border-radius:8px;font-size:12px;width:130px;">
+      <input id="aw-db" placeholder="Database ID" style="background:#1f2937;color:#fff;border:1px solid #4b5563;padding:6px 9px;border-radius:8px;font-size:12px;width:130px;">
+      <button id="btn-aw-save" style="background:#f02e65;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;">Salvar Appwrite</button>
+      <button id="btn-aw-sync" style="background:#059669;color:#fff;border:0;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;">Sync Appwrite</button>
+      <span id="aw-status" style="font-size:12px;color:#9ca3af;">Aguardando config</span>
+    `;
+          anchor.appendChild(bar);
+
+          const saved = JSON.parse(
+            localStorage.getItem("pt360_appwrite_cfg_v1") || "{}",
+          );
+          if (saved.endpoint)
+            document.getElementById("aw-endpoint").value = saved.endpoint;
+          if (saved.projectId)
+            document.getElementById("aw-project").value = saved.projectId;
+          if (saved.databaseId)
+            document.getElementById("aw-db").value = saved.databaseId;
+
+          document.getElementById("btn-aw-save").onclick = () => {
+            window.PT_APPWRITE?.configure({
+              endpoint: document.getElementById("aw-endpoint").value,
+              projectId: document.getElementById("aw-project").value,
+              databaseId: document.getElementById("aw-db").value,
+              collections: {
+                audit_log: "audit_log",
+                alerts_sla: "alerts_sla",
+                geofences: "geofences",
+              },
+            });
+            document.getElementById("aw-status").textContent =
+              "Config salva localmente";
+          };
+
+          document.getElementById("btn-aw-sync").onclick = async () => {
+            const statusEl = document.getElementById("aw-status");
+            statusEl.textContent = "Sincronizando...";
+            const res = await window.PT_APPWRITE?.syncQueue();
+            statusEl.textContent = res?.ok
+              ? `Sync OK (${res.synced})`
+              : `Modo local: ${res?.reason || "erro"}`;
+          };
+        };
+
+        document.addEventListener("DOMContentLoaded", mount);
+      })();
+    </script>
+  </body>
+</html>
