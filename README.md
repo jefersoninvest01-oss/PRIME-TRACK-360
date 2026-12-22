@@ -2,7 +2,8 @@
 
 > **Protótipo demonstrativo** da **Soluções Digitais Dev1** — torre de controle logística em arquivo único, sem build.
 
-**🔗 Demonstração ao vivo:** https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
+**🔗 Site ao vivo (principal):** https://prime-track-360.vercel.app
+**🪞 Espelho (GitHub Pages):** https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
 
 ![Status](https://img.shields.io/badge/status-prot%C3%B3tipo%20demonstrativo-orange)
 ![Stack](https://img.shields.io/badge/stack-HTML%20%2B%20CSS%20%2B%20JavaScript-blue)
@@ -41,7 +42,8 @@ Além disso: **assistente IA local** (botão flutuante “IA Ajuda”, respostas
 
 ## Como usar
 
-- **Online:** abra https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
+- **Online (principal, Vercel):** abra https://prime-track-360.vercel.app
+- **Online (espelho, GitHub Pages):** abra https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
 - **Local:** baixe o `index.html` e abra no navegador — é um arquivo único, sem instalação e sem build.
 
 Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar JSON para backup e troca de máquina.
@@ -53,7 +55,8 @@ Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar
 - [Leaflet](https://leafletjs.com/) — fallback do mapa se o CDN principal falhar
 - [OSRM](https://project-osrm.org/) — cálculo de rotas rodoviárias
 - `localStorage` — persistência local nesta versão demonstrativa
-- GitHub Pages — hospedagem da demonstração
+- Vercel — hospedagem principal (https://prime-track-360.vercel.app), com headers de segurança em `vercel.json`
+- GitHub Pages — hospedagem espelho da demonstração
 
 ## Segurança
 
@@ -61,7 +64,7 @@ Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar
 - Importação de backup JSON limitada a 2 MB
 - Configuração do Appwrite oculta do visitante (só aparece com `?admin=1`)
 - Número de WhatsApp sanitizado antes de montar o link
-- Headers de segurança preparados em `vercel.json` para hospedagem na Vercel
+- Headers de segurança em `vercel.json`, ativos na hospedagem principal da Vercel
 - Nenhum segredo, chave ou senha no código
 
 ## Limites honestos
