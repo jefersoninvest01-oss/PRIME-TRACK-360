@@ -33,7 +33,7 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 | 10 | **Copiloto WhatsApp** | Mensagens prontas para motorista/cliente com número sanitizado |
 | 11 | **Fechamento & DRE da Viagem** | Custo real por viagem (diesel, km vazio, pedágio, motorista, manutenção, pneus, seguro, imposto, estadia), margem, frete mínimo de equilíbrio, veredito aprovar/revisar/recusar, histórico salvo e exportação CSV |
 | 13 | **GPS Real do Motorista & Alertas** | Posição/velocidade reais deste aparelho via Geolocation (só com permissão, link direto `?driver=1`), cerca eletrônica definida no local, desvio da rota origem→destino, alertas na tela + vibração + notificação opcional, limites configuráveis e histórico salvo. Ainda **não envia à central automaticamente** (Appwrite configurado; envio depende de login provado e permissões); tela precisa ficar aberta |
-| 14 | **Planos & Ativação** | Essencial **R$ 297/mês**, Profissional **R$ 597/mês** (mais escolhido) e Enterprise **R$ 1.197/mês**, com recursos detalhados por plano, comparativo, confiança e limites honestos. Botão do plano abre o **checkout Mercado Pago** (`/api/checkout`, preço fixo no servidor, pagamento único de 30 dias); webhook `/api/mercadopago-webhook` valida assinatura + pagamento aprovado/BRL/valor exato |
+| 14 | **Planos & Ativação** | Essencial **R$ 297/mês**, Profissional **R$ 597/mês** (mais escolhido) e Enterprise **R$ 1.197/mês**, com recursos detalhados por plano, comparativo, confiança e limites honestos. Botão do plano (conta logada) abre o **checkout Mercado Pago** (`/api/checkout`, preço fixo no servidor, pagamento único de **30 dias**); webhook `/api/mercadopago-webhook` valida assinatura + pagamento aprovado/BRL/valor exato, grava a ativação no Appwrite, **libera os módulos do plano** e envia **confirmação por e-mail via Resend** (plano, ativação e vencimento) |
 | 12 | **Checklist Pré-Saída & Appwrite** | CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada; liberação só com 100%. Appwrite **configurado** no site: endpoint NYC, projeto PrimeTrack 360, banco `primetrack_db`, coleções `audit_log`, `checklist_pre_saida` e `gps_readings`, plataforma Web cadastrada. Tela de testar conexão, criar conta, entrar e sair — login ainda precisa ser provado com usuário real |
 
 **Tela de entrada com login:** ao abrir, o site pede **e-mail e senha** (abas **Entrar** / **Criar conta**, login real via Appwrite, sessão recuperada automaticamente e botão **Sair / trocar de conta** na lateral) ou **Entrar como demonstração (sem conta)** — na demo a frota é simulada e os dados ficam só neste navegador. Senha nunca é salva na página.
@@ -84,14 +84,14 @@ Transparência faz parte do produto. Nesta versão:
 2. **GPS ao vivo na central** — Módulo 13 já lê o GPS real do motorista; falta enviar a posição ao Appwrite para a torre mostrar a frota de verdade, com histórico de trajeto.
 3. **Alertas na central** — velocidade/cerca/desvio já alertam no aparelho do motorista; falta a central receber e notificar o operador.
 4. **Validação com transportadora piloto** — cálculos conferidos com contador e operação real antes de qualquer venda como sistema de produção.
-5. **Checkout Mercado Pago** — funções `/api/checkout` e `/api/mercadopago-webhook` publicadas (preços fixos 297/597/1.197 no servidor). Falta colar `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` nas variáveis da Vercel e cadastrar o webhook no app Mercado Pago; sem isso o endpoint responde 503 e o botão cai para e-mail. Virada só provada no primeiro pagamento real aprovado.
+5. **Checkout + ativação automática** — `/api/checkout` (preços fixos 297/597/1.197), webhook validado, ativação de 30 dias gravada no Appwrite (`audit_log`, idempotente), trava por plano na tela (conta logada sem plano ativo vê só Planos; Essencial sem GPS/checklist/fiscal; Profissional/Enterprise com todos os módulos; demonstração aberta como vitrine) conferida no servidor em `/api/plan-status` com JWT do Appwrite, e e-mail de confirmação via Resend. Para o e-mail sair de verdade faltam `RESEND_API_KEY` + `ALERT_EMAIL_FROM` (remetente de domínio verificado no Resend) nas variáveis da Vercel — sem isso o webhook devolve `email:"not_configured"` e **não finge envio**, mas a liberação continua registrada. Virada completa só provada no primeiro pagamento real aprovado.
 
 ## Estrutura do repositório
 
 ```
 PRIME-TRACK-360/
 ├── index.html    # aplicação completa (arquivo único)
-├── api/          # funções serverless Vercel: checkout + webhook Mercado Pago
+├── api/          # funções serverless Vercel: checkout, webhook Mercado Pago, e-mail Resend, status do plano
 ├── vercel.json   # headers de segurança (hospedagem Vercel)
 └── README.md     # este arquivo
 ```

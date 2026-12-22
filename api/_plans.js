@@ -3,10 +3,19 @@
 // Segredos ficam apenas nas variáveis de ambiente da Vercel:
 //   MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET (e, opcional, APPWRITE_API_KEY).
 
+// Módulos liberados por plano (mesma regra da tela de planos).
+// 14 (Planos) é sempre acessível; demonstração sem conta mostra tudo como vitrine.
+const PLAN_MODULES = {
+  essencial: [1, 2, 3, 5, 7, 11, 14],
+  profissional: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+  enterprise: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+};
+const PLAN_DAYS = 30;
+
 const PLANS = {
-  essencial: { code: "essencial", name: "Essencial", price: 297 },
-  profissional: { code: "profissional", name: "Profissional", price: 597 },
-  enterprise: { code: "enterprise", name: "Enterprise", price: 1197 },
+  essencial: { code: "essencial", name: "Essencial", price: 297, days: PLAN_DAYS, modules: PLAN_MODULES.essencial },
+  profissional: { code: "profissional", name: "Profissional", price: 597, days: PLAN_DAYS, modules: PLAN_MODULES.profissional },
+  enterprise: { code: "enterprise", name: "Enterprise", price: 1197, days: PLAN_DAYS, modules: PLAN_MODULES.enterprise },
 };
 
 const SITE_URL = (process.env.SITE_URL || "https://prime-track-360.vercel.app").replace(/\/+$/, "");
@@ -56,4 +65,4 @@ function parseExternalReference(ref) {
   return { plan, identity: parts.slice(2, -1).join(":") || "anon" };
 }
 
-module.exports = { PLANS, SITE_URL, getPlan, sendJson, readJsonBody, makeExternalReference, parseExternalReference };
+module.exports = { PLANS, PLAN_MODULES, PLAN_DAYS, SITE_URL, getPlan, sendJson, readJsonBody, makeExternalReference, parseExternalReference };

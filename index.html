@@ -1580,6 +1580,92 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         );
       }
 
+      // ===== Acesso por plano =====
+      // Demonstração (sem conta) = vitrine, todos os módulos visíveis.
+      // Conta logada = só os módulos do plano vigente (30 dias), confirmados
+      // no servidor em /api/plan-status com o JWT do Appwrite. Sem plano
+      // ativo/vencido, só o módulo 14 (Planos) fica liberado.
+      const PT_PLAN_MODULES = {
+        essencial: [1, 2, 3, 5, 7, 11, 14],
+        profissional: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        enterprise: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      };
+      const PT_PLAN_NAMES = { essencial: "Essencial", profissional: "Profissional", enterprise: "Enterprise" };
+      const PT_ALL_MODULES = [1,2,3,4,5,6,7,8,9,10,11,12,13,14];
+      function ptInitialPlanAccess(){
+        let entry=null; try{entry=sessionStorage.getItem("pt360_entry")}catch(e){}
+        if(entry==="demo") return {mode:"demo",plan:null,modules:PT_ALL_MODULES,expiresAt:null,checked:true};
+        if(entry&&entry.startsWith("appwrite:")) return {mode:"checking",plan:null,modules:[14],expiresAt:null,checked:false};
+        return {mode:"none",plan:null,modules:[14],expiresAt:null,checked:false};
+      }
+      window.PT_PLAN_ACCESS = ptInitialPlanAccess();
+      try{document.body.dataset.ptPlan = window.PT_PLAN_ACCESS.mode==="demo"?"demo":"none"}catch(e){}
+      function ptPlanCanAccess(id){ return (window.PT_PLAN_ACCESS.modules||[14]).includes(id); }
+      function ptPlanRequiredFor(id){
+        if(PT_PLAN_MODULES.essencial.includes(id)) return "essencial";
+        if(PT_PLAN_MODULES.profissional.includes(id)) return "profissional";
+        return "enterprise";
+      }
+      function ptPlanStatusText(){
+        const a=window.PT_PLAN_ACCESS;
+        if(a.mode==="demo") return "Demonstração: todos os módulos visíveis como vitrine.";
+        if(a.mode==="checking") return "Conferindo seu plano…";
+        if(a.mode==="active"&&a.plan){
+          const d=a.expiresAt?new Date(a.expiresAt).toLocaleDateString("pt-BR"):"";
+          return "Plano "+(PT_PLAN_NAMES[a.plan]||a.plan)+" ativo"+(d?" até "+d:"")+" (30 dias).";
+        }
+        if(a.mode==="error") return "Não consegui confirmar seu plano agora. Toque em atualizar ou fale com o suporte.";
+        return "Sem plano ativo nesta conta. Ative um plano para liberar os módulos.";
+      }
+      function ptSetPlanAccess(access){
+        window.PT_PLAN_ACCESS = access;
+        try{document.body.dataset.ptPlan = access.mode==="demo"?"demo":(access.plan||"none")}catch(e){}
+        const el=document.getElementById("pt-plan-status");
+        if(el) el.textContent = ptPlanStatusText();
+        if(typeof renderNav==="function") renderNav();
+        if(typeof renderView==="function") renderView();
+      }
+      window.ptSetPlanAccess = ptSetPlanAccess;
+      async function ptRefreshPlanAccess(){
+        let entry=null; try{entry=sessionStorage.getItem("pt360_entry")}catch(e){}
+        if(entry==="demo"){ ptSetPlanAccess({mode:"demo",plan:null,modules:PT_ALL_MODULES,expiresAt:null,checked:true}); return window.PT_PLAN_ACCESS; }
+        if(!entry||!entry.startsWith("appwrite:")){ ptSetPlanAccess({mode:"none",plan:null,modules:[14],expiresAt:null,checked:true}); return window.PT_PLAN_ACCESS; }
+        ptSetPlanAccess({mode:"checking",plan:null,modules:[14],expiresAt:null,checked:false});
+        try{
+          const jwt = await window.PT_APPWRITE.createJWT();
+          const r = await fetch("/api/plan-status",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+jwt},body:"{}"});
+          const data = await r.json().catch(()=>({}));
+          if(r.ok&&data.active&&data.plan){
+            ptSetPlanAccess({mode:"active",plan:data.plan,modules:data.modules||PT_PLAN_MODULES[data.plan]||[14],expiresAt:data.expires_at,checked:true});
+          }else if(r.ok){
+            ptSetPlanAccess({mode:"none",plan:null,modules:[14],expiresAt:null,checked:true});
+          }else{
+            ptSetPlanAccess({mode:"error",plan:null,modules:[14],expiresAt:null,checked:true});
+          }
+        }catch(e){
+          ptSetPlanAccess({mode:"error",plan:null,modules:[14],expiresAt:null,checked:true});
+        }
+        return window.PT_PLAN_ACCESS;
+      }
+      window.ptRefreshPlanAccess = ptRefreshPlanAccess;
+      function renderPlanLocked(el,id){
+        const req=ptPlanRequiredFor(id);
+        const cur=MODULES.find(x=>x.id===id);
+        el.innerHTML=`
+        <div class="card" style="text-align:center;padding:38px 24px">
+          <div style="font-size:2.4rem">🔒</div>
+          <h3>${cur?esc(cur.label):"Módulo "+id} — plano ${PT_PLAN_NAMES[req]}</h3>
+          <p class="muted" style="max-width:560px;margin:10px auto;line-height:1.6">${esc(ptPlanStatusText())}<br>
+          Este módulo faz parte do plano <b>${PT_PLAN_NAMES[req]}</b> (30 dias, pagamento único no Mercado Pago, sem recorrência automática).
+          Depois da aprovação, a liberação é automática nesta conta e você recebe a confirmação por e-mail com a data de vencimento.</p>
+          <div class="row" style="justify-content:center;margin-top:16px">
+            <button class="action" onclick="selectModule(14)">Ver planos e ativar</button>
+            <button class="secondary" onclick="ptRefreshPlanAccess()">Já paguei — atualizar meu plano</button>
+          </div>
+          <p class="muted" style="margin-top:12px">Pagou com outro e-mail? Entre com o mesmo e-mail da compra ou fale com solucoesdigitaisdev1@gmail.com.</p>
+        </div>`;
+      }
+
       const MODULES = [
         {
           id: 1,
@@ -1712,9 +1798,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               .map((id) => {
                 const m = sorted.find((x) => x.id === id);
                 return `
-            <button class="nav-btn ${state.activeModule === m.id ? "active" : ""}" onclick="selectModule(${m.id})">
+            <button class="nav-btn ${state.activeModule === m.id ? "active" : ""} ${ptPlanCanAccess(m.id) ? "" : "locked"}" onclick="selectModule(${m.id})" title="${ptPlanCanAccess(m.id) ? "" : "Plano " + PT_PLAN_NAMES[ptPlanRequiredFor(m.id)]}">
               <span class="nav-num">${m.num}</span>
-              <span>${m.label}</span>
+              <span>${m.label}${ptPlanCanAccess(m.id) ? "" : " 🔒"}</span>
             </button>
           `;
               })
@@ -1754,6 +1840,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const el = document.getElementById("app-content");
         if (!el) return;
         cleanupMap();
+        if (!ptPlanCanAccess(state.activeModule)) return renderPlanLocked(el, state.activeModule);
 
         switch (state.activeModule) {
           case 1:
@@ -1798,6 +1885,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const status=document.getElementById("plan-checkout-status");
         const say=m=>{if(status)status.textContent=m;if(window.toast)toast(m)};
         let email=null;try{const e=sessionStorage.getItem("pt360_entry")||"";if(e.startsWith("appwrite:"))email=e.slice(9)}catch(err){}
+        if(!email){say("Para ativar e liberar automaticamente, entre ou crie sua conta primeiro — o plano fica ligado ao e-mail da conta e a confirmação vai para ele.");setTimeout(()=>{if(window.pt360Logout)pt360Logout()},1200);return}
         if(btn){btn.disabled=true;btn.dataset.label=btn.textContent;btn.textContent="Abrindo checkout seguro…"}
         say("Abrindo o checkout do Mercado Pago para o plano "+name+"…");
         try{
@@ -1884,7 +1972,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             <li>Pontos do mapa (oficinas, PRF, hospitais, pedágios) são dados da comunidade OpenStreetMap: reais, mas podem estar incompletos — não são lista oficial.</li>
             <li>Não emitimos CT-e/MDF-e/CIOT e não substituímos rastreador homologado nem seguradora.</li>
           </ul>
-          <p class="muted">Ativação: escolha o plano acima e pague no Mercado Pago. O valor é fixo no servidor (R$ 297 / R$ 597 / R$ 1.197), o pagamento é único de 30 dias e a liberação só acontece após a confirmação do Mercado Pago — o retorno do navegador sozinho não libera.</p>
+          <p class="muted">Ativação: entre com sua conta, escolha o plano acima e pague no Mercado Pago. O valor é fixo no servidor (R$ 297 / R$ 597 / R$ 1.197), o pagamento é único de <strong>30 dias</strong> e a liberação dos módulos do plano é <strong>automática nesta conta</strong> após a aprovação — o retorno do navegador sozinho não libera. Você recebe <strong>confirmação por e-mail</strong> com plano, ativação e vencimento (o e-mail depende do remetente verificado configurado; a liberação não depende dele). Sem plano ativo, a conta logada vê só esta tela de planos; a demonstração sem conta continua aberta como vitrine.</p>
+          <p class="muted" id="pt-plan-status-plans">${esc(ptPlanStatusText())}</p>
         </div>`;
       }
 
@@ -5356,6 +5445,13 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             return this.login(email, password);
           },
 
+          async createJWT() {
+            const init = await this.init();
+            if (!init.ok) throw new Error("Appwrite não configurado");
+            const res = await this.account.createJWT();
+            return res.jwt;
+          },
+
           async logout() {
             if (!this.account) return { ok: true };
             await this.account.deleteSession("current");
@@ -5527,6 +5623,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
 .pt360-form button{border:0;border-radius:12px;padding:0 16px;font-weight:800;color:#fff;background:linear-gradient(90deg,#06b6d4,#ec4899);cursor:pointer}
 #pt360-tour{position:fixed;inset:0;z-index:10000;display:none;background:rgba(0,0,0,.68);align-items:flex-end;justify-content:center;padding:22px;font-family:Inter,system-ui,sans-serif}
 
+.nav-btn.locked{opacity:.55}
+body[data-pt-plan="essencial"] #pt360-fase2-panel,body[data-pt-plan="essencial"] #pt360-fase3-panel,body[data-pt-plan="profissional"] #pt360-fase2-panel,body[data-pt-plan="profissional"] #pt360-fase3-panel,body[data-pt-plan="none"] #pt360-fase2-panel,body[data-pt-plan="none"] #pt360-fase3-panel{display:none!important}
 .plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch;margin:18px 0}
 @media(max-width:1100px){.plan-grid{grid-template-columns:1fr}}
 .plan-card{position:relative;border-radius:22px;padding:26px 24px;background:var(--gloss,linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.02))),linear-gradient(155deg,#3a3a44,#141418 55%,#050506);border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 44px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25);display:flex;flex-direction:column}
@@ -5591,7 +5689,7 @@ const KB=[
 {id:11,k:"dre fechamento lucro margem frete minimo equilibrio viagem custo aprovar recusar",t:"Módulo 11 — Fechamento & DRE da Viagem: informe frete, km carregado/vazio, diesel, pedágio, motorista, manutenção, pneus, seguro, imposto e estadia. Ele mostra custo/km, margem, frete mínimo de equilíbrio e veredito APROVAR, REVISAR ou RECUSAR."},
 {id:1,k:"alerta sla auditoria geocerca cerca eta fase",t:"Abaixo dos módulos ficam Fase 2 (Alertas SLA & Auditoria) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico), para testar alertas, exportar CSV e simular entrada em zona de risco."},
 {id:1,k:"backup exportar importar json pdf imprimir resetar salvar dados",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Hoje os dados ficam neste navegador; Appwrite está configurado no módulo 12, mas o login ainda precisa ser provado com usuário real."},
-{id:14,k:"plano preco valor mensalidade essencial profissional enterprise ativar assinatura custo quanto",t:"Planos PrimeTrack 360: Essencial R$ 297/mês (mapa completo, DRE, diesel, ANTT, carga de retorno, estoque), Profissional R$ 597/mês (tudo do Essencial + GPS real do motorista, alertas, checklist pré-saída, jornada, manutenção e fiscal CBS/IBS) e Enterprise R$ 1.197/mês (tudo + usuários ilimitados, implantação assistida, treinamento e suporte prioritário). O botão do plano abre o checkout seguro do Mercado Pago com preço fixo no servidor (pagamento único de 30 dias); a liberação só após confirmação do pagamento. Limite honesto: Appwrite configurado, login ainda a provar com usuário real; sincronização com o banco depende de atributos/permissões."},
+{id:14,k:"plano preco valor mensalidade essencial profissional enterprise ativar assinatura custo quanto",t:"Planos PrimeTrack 360: Essencial R$ 297/mês (mapa completo, DRE, diesel, ANTT, carga de retorno, estoque), Profissional R$ 597/mês (tudo do Essencial + GPS real do motorista, alertas, checklist pré-saída, jornada, manutenção e fiscal CBS/IBS) e Enterprise R$ 1.197/mês (tudo + usuários ilimitados, implantação assistida, treinamento e suporte prioritário). Entre com sua conta e o botão do plano abre o checkout seguro do Mercado Pago com preço fixo no servidor (pagamento único de 30 dias, sem recorrência). Após a aprovação, os módulos do plano liberam automaticamente nesta conta e chega confirmação por e-mail com ativação e vencimento. Conta logada sem plano ativo vê só a tela de planos (módulos com 🔒); a demonstração sem conta mostra tudo como vitrine."},
 {id:1,k:"comecar inicio perdido ajuda tour onde clicar primeiro",t:"Comece pelo tour guiado. Depois: 1) veja a frota no mapa, 2) calcule a viagem no DRE (módulo 11), 3) confira piso ANTT e jornada antes de aceitar o frete."}
 ];
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -5667,9 +5765,10 @@ if(!done)setTimeout(()=>{const g=document.getElementById("pt-login-gate");if(!g|
   function renderSession(entry){
     if(!sessionBox)return;
     if(entry&&entry.startsWith("appwrite:")){
-      sessionBox.innerHTML="<b>Conta conectada</b><br>"+entry.slice(9).replace(/[<>&"]/g,"")+'<br><button type="button" id="pt-logout">Sair / trocar de conta</button>';
+      sessionBox.innerHTML="<b>Conta conectada</b><br>"+entry.slice(9).replace(/[<>&"]/g,"")+'<br><span id="pt-plan-status">Conferindo seu plano…</span><br><button type="button" id="pt-plan-refresh">Atualizar plano</button> <button type="button" id="pt-logout">Sair / trocar de conta</button>';
+      const pr=document.getElementById("pt-plan-refresh"); if(pr)pr.onclick=()=>window.ptRefreshPlanAccess&&ptRefreshPlanAccess();
     }else if(entry==="demo"){
-      sessionBox.innerHTML="<b>Modo demonstração</b><br>Frota simulada, dados só neste navegador.<br><button type=\"button\" id=\"pt-logout\">Entrar com conta</button>";
+      sessionBox.innerHTML="<b>Modo demonstração</b><br>Frota simulada, dados só neste navegador.<br><span id=\"pt-plan-status\">Demonstração: todos os módulos visíveis como vitrine.</span><br><button type=\"button\" id=\"pt-logout\">Entrar com conta</button>";
     }else{
       sessionBox.textContent="Sem sessão ativa.";
       return;
@@ -5680,6 +5779,7 @@ if(!done)setTimeout(()=>{const g=document.getElementById("pt-login-gate");if(!g|
   function enter(entry,msg){
     try{sessionStorage.setItem("pt360_entry",entry)}catch(e){}
     gate.classList.add("pt-hidden");renderSession(entry);
+    if(window.ptRefreshPlanAccess)ptRefreshPlanAccess();
     if(window.toast)toast(msg);
     let tourDone=false;try{tourDone=localStorage.getItem("pt360_tour_done")==="1"}catch(e){}
     if(!tourDone&&window.pt360StartTour)setTimeout(()=>window.pt360StartTour(),500);
@@ -5687,6 +5787,7 @@ if(!done)setTimeout(()=>{const g=document.getElementById("pt-login-gate");if(!g|
   async function logout(){
     try{await window.PT_APPWRITE?.testConnection();await window.PT_APPWRITE?.logout();}catch(e){}
     try{sessionStorage.removeItem("pt360_entry")}catch(e){}
+    if(window.ptSetPlanAccess)ptSetPlanAccess({mode:"none",plan:null,modules:[14],expiresAt:null,checked:true});
     renderSession(null);gate.classList.remove("pt-hidden");setMode("login");
     setStatus("Sessão encerrada neste navegador. Entre novamente ou use a demonstração.","ok");
   }
@@ -5725,7 +5826,11 @@ if(!done)setTimeout(()=>{const g=document.getElementById("pt-login-gate");if(!g|
   // Estado inicial: demo/conta já escolhidos nesta aba, ou sessão Appwrite viva.
   let entry=null;try{entry=sessionStorage.getItem("pt360_entry")}catch(e){}
   renderSession(entry);
-  if(entry){gate.classList.add("pt-hidden")}
+  if(entry){gate.classList.add("pt-hidden");if(window.ptRefreshPlanAccess)ptRefreshPlanAccess();
+    if(new URLSearchParams(location.search).get("payment")==="success"&&window.ptRefreshPlanAccess){
+      setTimeout(()=>ptRefreshPlanAccess(),3000);setTimeout(()=>ptRefreshPlanAccess(),9000);
+      if(window.toast)toast("Pagamento recebido pelo Mercado Pago. Confirmando a liberação do seu plano…");
+    }}
   else{
     setStatus("Verificando se já existe uma sessão neste navegador…");
     (async()=>{

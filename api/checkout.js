@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
       ok: true,
       service: "primetrack-checkout",
       configured: Boolean(process.env.MP_ACCESS_TOKEN),
-      plans: Object.values(PLANS).map((p) => ({ code: p.code, name: p.name, price: p.price, currency: "BRL" })),
+      plans: Object.values(PLANS).map((p) => ({ code: p.code, name: p.name, price: p.price, currency: "BRL", days: p.days, modules: p.modules })),
     });
   }
   if (req.method !== "POST") return sendJson(res, 405, { error: "method_not_allowed" });
