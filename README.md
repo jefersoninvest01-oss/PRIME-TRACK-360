@@ -64,7 +64,8 @@ Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar
 - Importação de backup JSON limitada a 2 MB
 - Configuração do Appwrite oculta do visitante (só aparece com `?admin=1`)
 - Número de WhatsApp sanitizado antes de montar o link
-- Headers de segurança em `vercel.json`, ativos na hospedagem principal da Vercel
+- Headers de segurança em `vercel.json` na Vercel: CSP restritiva, HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy (geolocalização só do próprio site), COOP/CORP — detalhes em `SECURITY.md`
+- Dependabot (`.github/dependabot.yml`) monitorando o repositório
 - Nenhum segredo, chave ou senha no código
 
 ## Limites honestos
