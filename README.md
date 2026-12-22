@@ -31,9 +31,9 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 | 9 | **Jornada Lei 13.103** | Controle de jornada e descanso do motorista |
 | 10 | **Copiloto WhatsApp** | Mensagens prontas para motorista/cliente com número sanitizado |
 | 11 | **Fechamento & DRE da Viagem** | Custo real por viagem (diesel, km vazio, pedágio, motorista, manutenção, pneus, seguro, imposto, estadia), margem, frete mínimo de equilíbrio, veredito aprovar/revisar/recusar, histórico salvo e exportação CSV |
-| 13 | **GPS Real do Motorista & Alertas** | Posição/velocidade reais deste aparelho via Geolocation (só com permissão, link direto `?driver=1`), cerca eletrônica definida no local, desvio da rota origem→destino, alertas na tela + vibração + notificação opcional, limites configuráveis e histórico salvo. Ainda **não envia à central** (Appwrite não conectado); tela precisa ficar aberta |
+| 13 | **GPS Real do Motorista & Alertas** | Posição/velocidade reais deste aparelho via Geolocation (só com permissão, link direto `?driver=1`), cerca eletrônica definida no local, desvio da rota origem→destino, alertas na tela + vibração + notificação opcional, limites configuráveis e histórico salvo. Ainda **não envia à central automaticamente** (Appwrite configurado; envio depende de login provado e permissões); tela precisa ficar aberta |
 | 14 | **Planos & Ativação** | Essencial **R$ 297/mês**, Profissional **R$ 597/mês** (mais escolhido) e Enterprise **R$ 1.197/mês**, com recursos detalhados por plano, comparativo, confiança e limites honestos. Ativação combinada com a Soluções Digitais Dev1 — **sem checkout/pagamento nesta página** |
-| 12 | **Checklist Pré-Saída & Appwrite** | CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada; liberação só com 100%. Integração Appwrite pronta (empresa, endpoint, Project ID, banco e login) — conexão real depende de configurar o projeto/plataforma Web e entrar com usuário real |
+| 12 | **Checklist Pré-Saída & Appwrite** | CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada; liberação só com 100%. Appwrite **configurado** no site: endpoint NYC, projeto PrimeTrack 360, banco `primetrack_db`, coleções `audit_log`, `checklist_pre_saida` e `gps_readings`, plataforma Web cadastrada. Tela de testar conexão, criar conta, entrar e sair — login ainda precisa ser provado com usuário real |
 
 Além disso: **assistente IA local** (botão flutuante “IA Ajuda”, respostas programadas sobre todos os módulos, sem IA externa e sem enviar dados) com **tour guiado de 6 passos na primeira entrada** (reabrível pelo assistente), backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
 
@@ -66,15 +66,15 @@ Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar
 
 Transparência faz parte do produto. Nesta versão:
 
-- ⚠️ **Frota/telemetria do mapa e bloqueio são simulados.** O Módulo 13 é real neste aparelho: GPS do celular do motorista (com permissão) + alertas de velocidade/cerca/desvio calculados e registrados **neste navegador**. A posição **não é enviada à central** até o Appwrite ser conectado, e o navegador pode pausar o GPS com a tela apagada — não substitui rastreador homologado.
+- ⚠️ **Frota/telemetria do mapa e bloqueio são simulados.** O Módulo 13 é real neste aparelho: GPS do celular do motorista (com permissão) + alertas de velocidade/cerca/desvio calculados e registrados **neste navegador**. A posição **não é enviada à central automaticamente** ainda (Appwrite configurado; falta provar login e definir atributos/permissões da coleção `gps_readings`), e o navegador pode pausar o GPS com a tela apagada — não substitui rastreador homologado.
 - ⚠️ **Pontos de interesse são dados abertos da comunidade OpenStreetMap** (apoio, oficinas, polícia/PRF, hospitais, pedágios): reais, mas podem estar incompletos ou desatualizados — não são lista oficial da PRF, de concessionárias nem de hospitais. A busca depende da API pública Overpass, que pode estar ocupada em alguns momentos.
-- ⚠️ **Sem login e sem multiusuário.** O Módulo 12 traz a integração Appwrite pronta (configuração + login), mas ela **não está conectada** até preencher endpoint/Project ID, cadastrar a plataforma Web no Appwrite e provar o login. Hoje não é um SaaS multi-cliente.
+- ⚠️ **Login configurado, ainda a provar; sem multiusuário.** O Módulo 12 já vem com Appwrite pré-preenchido (endpoint NYC, projeto, banco e coleções) e botões de testar conexão/criar conta/entrar/sair, mas o login só estará provado quando um usuário real entrar, e a gravação no banco depende de atributos e permissões das coleções. Hoje ainda não é um SaaS multi-cliente.
 - ⚠️ **Cálculos são estimativas de planejamento** (fiscal CBS/IBS, piso ANTT, diesel, jornada). Validar com contador e com a tabela oficial vigente antes de uso real.
 - ⚠️ Dados só neste navegador (`localStorage`); limpar o navegador apaga os cadastros sem backup exportado.
 
 ## Roadmap
 
-1. **Appwrite conectado** — login, banco de dados e multiusuário (empresa, operador, motorista), com dados persistindo fora do navegador.
+1. **Provar login Appwrite e sincronização** — configuração já ligada no site; falta entrar com usuário real, definir atributos/permissões das coleções e multiusuário (empresa, operador, motorista), com dados persistindo fora do navegador.
 2. **GPS ao vivo na central** — Módulo 13 já lê o GPS real do motorista; falta enviar a posição ao Appwrite para a torre mostrar a frota de verdade, com histórico de trajeto.
 3. **Alertas na central** — velocidade/cerca/desvio já alertam no aparelho do motorista; falta a central receber e notificar o operador.
 4. **Validação com transportadora piloto** — cálculos conferidos com contador e operação real antes de qualquer venda como sistema de produção.

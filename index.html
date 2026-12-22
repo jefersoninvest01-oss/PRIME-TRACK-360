@@ -953,7 +953,7 @@
         <span class="badge" id="mode-badge">2027</span>
       </div>
       <nav id="nav"></nav>
-      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. Frota do mapa é simulada; GPS real do motorista no módulo 13 (com permissão). Appwrite ainda não conectado.</div>
+      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. Frota do mapa é simulada; GPS real do motorista no módulo 13 (com permissão). Appwrite configurado no módulo 12 — login ainda precisa ser provado com usuário real.</div>
     </aside>
 
     <main>
@@ -1006,7 +1006,7 @@
 
       <section id="app-content"></section>
       <section id="pt360-extra" aria-label="Alertas, auditoria e geocercas"></section>
-      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota/telemetria do mapa e bloqueio são simulados. O módulo 13 usa o GPS real deste aparelho (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — sem enviar à central até o Appwrite ser conectado. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
+      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota/telemetria do mapa e bloqueio são simulados. O módulo 13 usa o GPS real deste aparelho (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — sem enviar à central automaticamente ainda — Appwrite está configurado (módulo 12), mas envio/sincronização dependem de login provado, atributos e permissões das coleções. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
     </main>
 
     <div class="demo-seal">Protótipo demonstrativo • Soluções Digitais Dev1</div>
@@ -1595,7 +1595,7 @@
           group: "Segurança, Compliance & IA",
           label: "Checklist Pré-Saída & Appwrite",
           title: "12. Checklist Documental Pré-Saída",
-          sub: "CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo e carga — liberação só com tudo conferido; integração Appwrite pronta para conectar",
+          sub: "CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo e carga — liberação só com tudo conferido; Appwrite configurado — testar login na tela",
         },
         {
           id: 13,
@@ -1787,7 +1787,7 @@
         <div class="card"><h3>Limites honestos (leia antes de ativar)</h3>
           <ul class="plan-feats">
             <li>Hoje o PrimeTrack 360 está em <strong>protótipo demonstrativo avançado</strong>: os módulos funcionam e você pode testar tudo nesta página.</li>
-            <li><strong>Login e banco de dados (Appwrite)</strong> estão prontos para conectar, mas ainda não estão ligados — por isso os dados ficam neste navegador e o GPS do motorista ainda não chega à central em tempo real.</li>
+            <li><strong>Login e banco de dados (Appwrite)</strong> estão configurados no site (projeto, banco primetrack_db e coleções audit_log, checklist_pre_saida e gps_readings). O login ainda precisa ser provado com um usuário real no módulo 12; até lá, e até atributos/permissões serem definidos, os dados ficam neste navegador e o GPS do motorista ainda não chega à central em tempo real.</li>
             <li>A frota exibida no mapa da torre é <strong>simulada</strong>; o GPS real é o do módulo 13, no aparelho do motorista.</li>
             <li>Cálculos fiscais (CBS/IBS), piso ANTT, diesel e jornada são <strong>estimativas para decisão</strong> — valide com seu contador e com a tabela oficial vigente.</li>
             <li>Pontos do mapa (oficinas, PRF, hospitais, pedágios) são dados da comunidade OpenStreetMap: reais, mas podem estar incompletos — não são lista oficial.</li>
@@ -4171,7 +4171,7 @@
         const databaseId=document.getElementById("pt12-db").value.trim();
         const empresa=document.getElementById("pt12-empresa").value.trim();
         localStorage.setItem("pt360_empresa",empresa);
-        window.PT_APPWRITE?.configure({endpoint,projectId,databaseId,collections:{audit_log:"audit_log",checklist:"checklist_pre_saida",alerts_sla:"alerts_sla",geofences:"geofences"}});
+        window.PT_APPWRITE?.configure({endpoint,projectId,databaseId,collections:{audit_log:"6b25589b000eff8a9020",checklist:"6b2ab0c2003282cc11b0",checklist_pre_saida:"6b2ab0c2003282cc11b0",gps:"6b2ab0ce00314d2c583c",gps_readings:"6b2ab0ce00314d2c583c",alerts_sla:"alerts_sla",geofences:"geofences"}});
         document.getElementById("pt12-aw-status").textContent="Configuração salva neste navegador. Ainda não prova conexão — use Testar / Entrar.";
       }
       async function pt12AppwriteLogin(){
@@ -4179,40 +4179,64 @@
         try{await pt12AppwriteSave();
           const email=document.getElementById("pt12-email").value.trim();
           const password=document.getElementById("pt12-password").value;
+          if(!email||!password){st.textContent="Informe e-mail e senha do usuário Appwrite para testar o login.";return}
           const res=await window.PT_APPWRITE.login(email,password);
           document.getElementById("pt12-password").value="";
-          st.textContent=res.ok?`Conectado: ${res.user.email}`:"Appwrite não configurado (endpoint + Project ID).";
-        }catch(e){document.getElementById("pt12-password").value="";st.textContent="Não conectou: "+(e.message||e)+" Confira endpoint, Project ID, plataforma Web no Appwrite e usuário criado."}
+          st.textContent=res.ok?`✅ Login provado: conectado como ${res.user.email}`:"Appwrite não configurado (endpoint + Project ID).";
+        }catch(e){document.getElementById("pt12-password").value="";st.textContent="Não conectou: "+(e.message||e)+" Confira e-mail/senha e se o usuário existe no projeto PrimeTrack 360 (Auth)."}
+      }
+      async function pt12AppwriteTest(){
+        const st=document.getElementById("pt12-aw-status");st.textContent="Testando conexão com o Appwrite (sem login)…";
+        try{await pt12AppwriteSave();const res=await window.PT_APPWRITE.testConnection();
+          st.textContent=res.user?`✅ Appwrite respondeu e já há sessão: ${res.user.email}`:"✅ Appwrite respondeu (endpoint + projeto alcançáveis). Nenhum usuário logado ainda — entre com e-mail e senha para provar o login.";
+        }catch(e){st.textContent="Appwrite não respondeu: "+(e.message||e)}
+      }
+      async function pt12AppwriteRegister(){
+        const st=document.getElementById("pt12-aw-status");st.textContent="Criando usuário no Appwrite…";
+        try{await pt12AppwriteSave();
+          const email=document.getElementById("pt12-email").value.trim();
+          const password=document.getElementById("pt12-password").value;
+          const nome=document.getElementById("pt12-empresa").value.trim();
+          if(!email||password.length<8){st.textContent="Para criar conta: e-mail válido e senha com pelo menos 8 caracteres.";return}
+          const res=await window.PT_APPWRITE.register(email,password,nome);
+          document.getElementById("pt12-password").value="";
+          st.textContent=res.ok?`✅ Conta criada e login provado: ${res.user.email}`:"Não foi possível criar a conta.";
+        }catch(e){document.getElementById("pt12-password").value="";st.textContent="Não criou: "+(e.message||e)+" Se o usuário já existe, use Entrar / Testar login."}
+      }
+      async function pt12AppwriteLogout(){
+        const st=document.getElementById("pt12-aw-status");
+        try{await window.PT_APPWRITE.logout();st.textContent="Sessão Appwrite encerrada neste navegador."}
+        catch(e){st.textContent="Não saiu: "+(e.message||e)}
       }
       function renderPreDeparture(el){
         const v=pt12State();const done=PT12_ITEMS.filter(([id])=>v[id]).length;const pct=Math.round(done/PT12_ITEMS.length*100);
-        let cfg={};try{cfg=JSON.parse(localStorage.getItem("pt360_appwrite_cfg_v1"))||{}}catch{}
+        let cfg={endpoint:"https://nyc.cloud.appwrite.io/v1",projectId:"6b2556850003dd736c2b",databaseId:"6b25583c001323f34209",...(window.PT_APPWRITE?.defaultConfig||{}),...(()=>{try{const v=JSON.parse(localStorage.getItem("pt360_appwrite_cfg_v1"))||{};Object.keys(v).forEach(k=>{if(!v[k])delete v[k]});return v}catch{return{}}})()};
         const empresa=localStorage.getItem("pt360_empresa")||"";
         el.innerHTML=`
-        <div class="disclaimer">Checklist de conferência operacional — não emite CT-e/MDF-e/CIOT e não substitui contador, seguradora ou fonte oficial ANTT. Appwrite: integração pronta no código; só estará conectado após preencher endpoint/Project ID, cadastrar a plataforma Web no Appwrite e entrar com usuário real.</div>
+        <div class="disclaimer">Checklist de conferência operacional — não emite CT-e/MDF-e/CIOT e não substitui contador, seguradora ou fonte oficial ANTT. Appwrite configurado no código (endpoint NYC, projeto PrimeTrack 360, banco primetrack_db, coleções audit_log / checklist_pre_saida / gps_readings e plataforma Web cadastrada). Conexão só é provada ao testar/entrar com usuário real abaixo; gravação no banco ainda depende de atributos e permissões das coleções.</div>
         <div class="grid g-4">
           <div class="kpi-card"><div class="muted">Conferido</div><div class="kpi-val">${done}/${PT12_ITEMS.length}</div><div class="kpi-hint">${pct}% do checklist</div></div>
           <div class="kpi-card"><div class="muted">Status</div><div class="kpi-val" style="font-size:1.25rem">${done===PT12_ITEMS.length?"PRONTO":"BLOQUEADO"}</div><div class="kpi-hint">${v.releasedAt?"Liberado em "+esc(new Date(v.releasedAt).toLocaleString("pt-BR")):"Liberação só com 100%"}</div></div>
           <div class="kpi-card"><div class="muted">Empresa</div><div class="kpi-val" style="font-size:1.05rem">${esc(empresa||"Não informada")}</div><div class="kpi-hint">Salva neste navegador</div></div>
-          <div class="kpi-card"><div class="muted">Appwrite</div><div class="kpi-val" style="font-size:1.05rem">${cfg.projectId?"Configurado":"Não conectado"}</div><div class="kpi-hint">Login prova a conexão</div></div>
+          <div class="kpi-card"><div class="muted">Appwrite</div><div class="kpi-val" style="font-size:1.05rem">${cfg.projectId?"Configurado":"Não configurado"}</div><div class="kpi-hint">Login prova a conexão</div></div>
         </div>
         <div class="card"><h3>✅ Documentos e segurança antes de sair</h3>
           <div style="height:10px;background:#ffffff22;border-radius:99px;overflow:hidden;margin:12px 0"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6)"></div></div>
           ${PT12_ITEMS.map(([id,t,d])=>`<label class="pt12-item" style="display:flex!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:12px;align-items:center;padding:12px;border:1px solid #ffffff22;border-radius:14px;margin:8px 0;cursor:pointer"><input type="checkbox" ${v[id]?"checked":""} onchange="pt12Toggle('${id}',this.checked)" style="width:22px;height:22px;accent-color:#06b6d4"><span><strong>${t}</strong><br><span class="muted">${d}</span></span></label>`).join("")}
           <div class="row" style="margin-top:14px"><button class="action" onclick="pt12Release()">Liberar viagem</button><button class="secondary" onclick="pt12Reset()">Reiniciar checklist</button><button class="secondary" onclick="window.print()">Imprimir / PDF</button></div>
         </div>
-        <div class="card"><h3>🔐 Appwrite — login, empresa e banco (pronto para conectar)</h3>
-          <p class="muted">No Appwrite: adicione plataforma Web com o domínio do site, crie o usuário, o banco e as coleções <b>audit_log</b> e <b>checklist_pre_saida</b>. Senha nunca é salva aqui.</p>
+        <div class="card"><h3>🔐 Appwrite — login, empresa e banco (configurado)</h3>
+          <p class="muted">Já configurado: endpoint <b>nyc.cloud.appwrite.io</b>, projeto <b>PrimeTrack 360</b>, banco <b>primetrack_db</b> e coleções <b>audit_log</b>, <b>checklist_pre_saida</b> e <b>gps_readings</b>. Teste a conexão, crie um usuário ou entre com um existente. Senha nunca é salva aqui.</p>
           <div class="form-grid">
             <label>Empresa <input id="pt12-empresa" value="${esc(empresa)}" placeholder="Nome da transportadora"></label>
-            <label>Endpoint <input id="pt12-endpoint" value="${esc(cfg.endpoint||"")}" placeholder="https://cloud.appwrite.io/v1"></label>
+            <label>Endpoint <input id="pt12-endpoint" value="${esc(cfg.endpoint||"")}" placeholder="https://nyc.cloud.appwrite.io/v1"></label>
             <label>Project ID <input id="pt12-project" value="${esc(cfg.projectId||"")}" placeholder="ID do projeto PrimeTrack 360"></label>
             <label>Database ID <input id="pt12-db" value="${esc(cfg.databaseId||"")}" placeholder="ID do banco"></label>
             <label>E-mail <input id="pt12-email" type="email" autocomplete="username" placeholder="usuario@empresa.com.br"></label>
             <label>Senha <input id="pt12-password" type="password" autocomplete="current-password" placeholder="Não fica salva"></label>
           </div>
-          <div class="row" style="margin-top:14px"><button class="secondary" onclick="pt12AppwriteSave()">Salvar configuração</button><button class="action" onclick="pt12AppwriteLogin()">Entrar / Testar conexão</button></div>
-          <p id="pt12-aw-status" class="muted" style="margin-top:10px">${cfg.projectId?"Configuração encontrada neste navegador. Entre para provar a conexão.":"Aguardando endpoint e Project ID do Appwrite."}</p>
+          <div class="row" style="margin-top:14px"><button class="secondary" onclick="pt12AppwriteSave()">Salvar configuração</button><button class="secondary" onclick="pt12AppwriteTest()">Testar conexão</button><button class="action" onclick="pt12AppwriteLogin()">Entrar / Testar login</button><button class="secondary" onclick="pt12AppwriteRegister()">Criar conta</button><button class="secondary" onclick="pt12AppwriteLogout()">Sair</button></div>
+          <p id="pt12-aw-status" class="muted" style="margin-top:10px">${cfg.projectId?"Configuração Appwrite pré-preenchida. Clique em Testar conexão e entre com um usuário real para provar o login.":"Aguardando endpoint e Project ID do Appwrite."}</p>
         </div>`;
       }
 
@@ -4325,7 +4349,7 @@
       function renderRealGps(el){
         const cfg=pt13Cfg();const t=state.sharedTrip;const active=pt13Watch!=null;
         el.innerHTML=`
-        <div class="disclaimer"><strong>GPS real, com a sua permissão.</strong> Este módulo usa a localização real <em>deste aparelho</em> (celular do motorista) para velocidade, cerca eletrônica e desvio da rota ${esc(t.originName)} → ${esc(t.destName)}. <strong>Limite honesto:</strong> a posição ainda <strong>não é enviada à central</strong> — sem Appwrite conectado, alertas ficam neste navegador. Mantenha esta tela aberta durante a viagem; com a tela apagada o navegador pode pausar o GPS. Link direto do motorista: <b>?driver=1</b></div>
+        <div class="disclaimer"><strong>GPS real, com a sua permissão.</strong> Este módulo usa a localização real <em>deste aparelho</em> (celular do motorista) para velocidade, cerca eletrônica e desvio da rota ${esc(t.originName)} → ${esc(t.destName)}. <strong>Limite honesto:</strong> a posição ainda <strong>não é enviada à central</strong> — alertas ficam neste navegador até o envio ao Appwrite ser provado (login + atributos/permissões da coleção gps_readings). Mantenha esta tela aberta durante a viagem; com a tela apagada o navegador pode pausar o GPS. Link direto do motorista: <b>?driver=1</b></div>
         <div class="card"><h3 style="margin-top:0">📍 Posição real do motorista</h3>
           <p id="pt13-status" style="font-weight:700">${active?"🟢 GPS real ativo neste aparelho":"⚪ GPS parado. Toque em Ativar para compartilhar a posição real deste aparelho."}</p>
           <div class="grid g-4">
@@ -5113,12 +5137,33 @@
     <script id="primetrack-appwrite-adapter">
       (() => {
         const CFG_KEY = "pt360_appwrite_cfg_v1";
+        // Configuração pública do projeto (sem segredos): IDs de projeto/banco/
+        // coleções são identificadores, não chaves. Nenhuma API key aqui.
+        const DEFAULT_CFG = {
+          endpoint: "https://nyc.cloud.appwrite.io/v1",
+          projectId: "6b2556850003dd736c2b",
+          databaseId: "6b25583c001323f34209",
+          collections: {
+            audit_log: "6b25589b000eff8a9020",
+            checklist: "6b2ab0c2003282cc11b0",
+            checklist_pre_saida: "6b2ab0c2003282cc11b0",
+            gps: "6b2ab0ce00314d2c583c",
+            gps_readings: "6b2ab0ce00314d2c583c",
+            alerts_sla: "alerts_sla",
+            geofences: "geofences",
+          },
+        };
 
         const loadCfg = () => {
           try {
-            return JSON.parse(localStorage.getItem(CFG_KEY)) || {};
+            const saved = JSON.parse(localStorage.getItem(CFG_KEY)) || {};
+            return {
+              ...DEFAULT_CFG,
+              ...saved,
+              collections: { ...DEFAULT_CFG.collections, ...(saved.collections || {}) },
+            };
           } catch {
-            return {};
+            return { ...DEFAULT_CFG };
           }
         };
 
@@ -5141,6 +5186,7 @@
         }
 
         const PT_APPWRITE = {
+          defaultConfig: DEFAULT_CFG,
           client: null,
           account: null,
           databases: null,
@@ -5189,6 +5235,34 @@
             const tenant_id = user.prefs?.tenant_id || "TENANT-BR-01";
             window.PT_AUTH?.setSession({ tenant_id, user: user.email, role });
             return { ok: true, user, session };
+          },
+
+          async testConnection() {
+            const init = await this.init();
+            if (!init.ok) throw new Error("Appwrite não configurado");
+            try {
+              const user = await this.account.get();
+              return { ok: true, reachable: true, user };
+            } catch (err) {
+              // 401 = endpoint/projeto responderam, só não há sessão.
+              if (err?.code === 401 || err?.type === "user_unauthorized") {
+                return { ok: true, reachable: true, user: null };
+              }
+              throw err;
+            }
+          },
+
+          async register(email, password, name) {
+            const init = await this.init();
+            if (!init.ok) return init;
+            const Appwrite = window.Appwrite;
+            await this.account.create(
+              Appwrite.ID.unique(),
+              email,
+              password,
+              name || undefined,
+            );
+            return this.login(email, password);
           },
 
           async logout() {
@@ -5302,9 +5376,10 @@
     `;
           anchor.appendChild(bar);
 
-          const saved = JSON.parse(
-            localStorage.getItem("pt360_appwrite_cfg_v1") || "{}",
-          );
+          const saved = {
+            ...(window.PT_APPWRITE?.defaultConfig || {}),
+            ...JSON.parse(localStorage.getItem("pt360_appwrite_cfg_v1") || "{}"),
+          };
           if (saved.endpoint)
             document.getElementById("aw-endpoint").value = saved.endpoint;
           if (saved.projectId)
@@ -5318,7 +5393,9 @@
               projectId: document.getElementById("aw-project").value,
               databaseId: document.getElementById("aw-db").value,
               collections: {
-                audit_log: "audit_log",
+                audit_log: "6b25589b000eff8a9020",
+                checklist_pre_saida: "6b2ab0c2003282cc11b0",
+                gps_readings: "6b2ab0ce00314d2c583c",
                 alerts_sla: "alerts_sla",
                 geofences: "geofences",
               },
@@ -5417,12 +5494,12 @@ const KB=[
 {id:8,k:"manutencao documento vencimento odometro revisao pneu placa",t:"Módulo 8 — Manutenção & Documentação: odômetro, vida útil de componentes e vencimentos legais por placa."},
 {id:9,k:"jornada lei 13103 motorista descanso pausa direcao 5h30",t:"Módulo 9 — Jornada Lei 13.103: acompanha limite de 5h30 de direção contínua, pausas e descanso de 11h."},
 {id:10,k:"copiloto whatsapp resumo mensagem cliente disparo",t:"Módulo 10 — Copiloto & WhatsApp: monta resumo da frota/veículo/cotação e abre o WhatsApp em 1 clique. Confira o número antes de enviar."},
-{id:13,k:"gps real motorista localizacao velocidade cerca desvio alerta permissao posicao rastreio",t:"Módulo 13 — GPS Real do Motorista & Alertas: toque em Ativar GPS real e permita a localização. Ele mostra posição, velocidade e precisão reais deste aparelho e alerta excesso de velocidade, entrada/saída da cerca e desvio da rota. Limite honesto: ainda não envia à central (Appwrite não conectado) e a tela precisa ficar aberta. Link direto: ?driver=1"},
-{id:12,k:"checklist pre saida documentos cte mdfe ciot rntrc seguro cnh appwrite login empresa banco",t:"Módulo 12 — Checklist Pré-Saída & Appwrite: confira CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada. Só libera com 100%. Na mesma tela fica a integração Appwrite pronta: empresa, endpoint, Project ID, banco, e-mail e senha para testar a conexão real."},
+{id:13,k:"gps real motorista localizacao velocidade cerca desvio alerta permissao posicao rastreio",t:"Módulo 13 — GPS Real do Motorista & Alertas: toque em Ativar GPS real e permita a localização. Ele mostra posição, velocidade e precisão reais deste aparelho e alerta excesso de velocidade, entrada/saída da cerca e desvio da rota. Limite honesto: ainda não envia à central automaticamente (Appwrite configurado no módulo 12; envio depende de login provado e permissões) e a tela precisa ficar aberta. Link direto: ?driver=1"},
+{id:12,k:"checklist pre saida documentos cte mdfe ciot rntrc seguro cnh appwrite login empresa banco",t:"Módulo 12 — Checklist Pré-Saída & Appwrite: confira CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada. Só libera com 100%. Na mesma tela o Appwrite já vem configurado (endpoint NYC, projeto PrimeTrack 360, banco primetrack_db e coleções audit_log, checklist_pre_saida e gps_readings): informe e-mail e senha para testar a conexão e o login reais. Senha nunca é salva."},
 {id:11,k:"dre fechamento lucro margem frete minimo equilibrio viagem custo aprovar recusar",t:"Módulo 11 — Fechamento & DRE da Viagem: informe frete, km carregado/vazio, diesel, pedágio, motorista, manutenção, pneus, seguro, imposto e estadia. Ele mostra custo/km, margem, frete mínimo de equilíbrio e veredito APROVAR, REVISAR ou RECUSAR."},
 {id:1,k:"alerta sla auditoria geocerca cerca eta fase",t:"Abaixo dos módulos ficam Fase 2 (Alertas SLA & Auditoria) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico), para testar alertas, exportar CSV e simular entrada em zona de risco."},
-{id:1,k:"backup exportar importar json pdf imprimir resetar salvar dados",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Hoje os dados ficam neste navegador; login/Appwrite ainda não estão conectados."},
-{id:14,k:"plano preco valor mensalidade essencial profissional enterprise ativar assinatura custo quanto",t:"Planos PrimeTrack 360: Essencial R$ 297/mês (mapa completo, DRE, diesel, ANTT, carga de retorno, estoque), Profissional R$ 597/mês (tudo do Essencial + GPS real do motorista, alertas, checklist pré-saída, jornada, manutenção e fiscal CBS/IBS) e Enterprise R$ 1.197/mês (tudo + usuários ilimitados, implantação assistida, treinamento e suporte prioritário). A ativação é com a Soluções Digitais Dev1 pelo botão do plano — nenhum pagamento nesta página. Limite honesto: login/banco Appwrite ainda não conectados."},
+{id:1,k:"backup exportar importar json pdf imprimir resetar salvar dados",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Hoje os dados ficam neste navegador; Appwrite está configurado no módulo 12, mas o login ainda precisa ser provado com usuário real."},
+{id:14,k:"plano preco valor mensalidade essencial profissional enterprise ativar assinatura custo quanto",t:"Planos PrimeTrack 360: Essencial R$ 297/mês (mapa completo, DRE, diesel, ANTT, carga de retorno, estoque), Profissional R$ 597/mês (tudo do Essencial + GPS real do motorista, alertas, checklist pré-saída, jornada, manutenção e fiscal CBS/IBS) e Enterprise R$ 1.197/mês (tudo + usuários ilimitados, implantação assistida, treinamento e suporte prioritário). A ativação é com a Soluções Digitais Dev1 pelo botão do plano — nenhum pagamento nesta página. Limite honesto: Appwrite configurado, login ainda a provar com usuário real; sincronização com o banco depende de atributos/permissões."},
 {id:1,k:"comecar inicio perdido ajuda tour onde clicar primeiro",t:"Comece pelo tour guiado. Depois: 1) veja a frota no mapa, 2) calcule a viagem no DRE (módulo 11), 3) confira piso ANTT e jornada antes de aceitar o frete."}
 ];
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
