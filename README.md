@@ -1,43 +1,94 @@
-# PrimeTrack 360 — Control Tower (protótipo demonstrativo)
+# PrimeTrack 360 — Control Tower
 
-Versão publicável preparada em 22/12/2026 a partir dos arquivos enviados por Jeffer.
-É um **arquivo único** (`index.html`, sem build): abrir no navegador ou hospedar
-como site estático (Vercel/Netlify/GitHub Pages) quando Jeffer aprovar publicar.
+> **Protótipo demonstrativo** da **Soluções Digitais Dev1** — torre de controle logística em arquivo único, sem build.
+
+**🔗 Demonstração ao vivo:** https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
+
+![Status](https://img.shields.io/badge/status-prot%C3%B3tipo%20demonstrativo-orange)
+![Stack](https://img.shields.io/badge/stack-HTML%20%2B%20CSS%20%2B%20JavaScript-blue)
+![Mapa](https://img.shields.io/badge/mapa-MapLibre%20GL%20%2B%20Leaflet-green)
+
+---
 
 ## O que é
-Torre de controle logística demonstrativa com 10 módulos: mapa 3D (MapLibre +
-tiles Esri/Carto/OSM, rota OSRM), radar de carga de retorno, estoque WMS,
-simulador fiscal Reforma Tributária (CBS/IBS), roteirizador/diesel S10,
-anti-sinistro, piso ANTT, manutenção, jornada Lei 13.103 e copiloto WhatsApp.
-Dados ficam no `localStorage` do navegador; exporta/importa backup JSON.
+
+O **PrimeTrack 360** é uma torre de controle para transportadoras e operações logísticas, criada para atacar as dores do dia a dia: frota sem visibilidade, retorno vazio, custo de diesel sem controle, risco de sinistro, piso de frete, manutenção vencida e jornada do motorista.
+
+Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo), os cálculos rodam no navegador e os dados ficam salvos localmente. Frota, telemetria e alertas são **simulados** — ainda não há rastreador/GPS real conectado (ver [Limites honestos](#limites-honestos)).
+
+## Módulos
+
+| # | Módulo | O que faz |
+|---|--------|-----------|
+| 1 | **Torre de Controle 3D** | Mapa MapLibre GL com camadas satélite / escuro / relevo / ruas, marcadores de veículos, rota calculada via OSRM e fallback Leaflet |
+| 2 | **Radar de carga de retorno** | Oportunidades de frete de retorno para reduzir quilômetro vazio |
+| 3 | **Estoque WMS** | Controle de estoque/armazém integrado à operação |
+| 4 | **Simulador fiscal CBS/IBS** | Estimativa de impacto da Reforma Tributária no frete |
+| 5 | **Roteirizador + diesel S10** | Custo de rota e combustível para precificar a viagem |
+| 6 | **Anti-sinistro** | Gestão de risco, cerca eletrônica e bloqueio (simulados nesta versão) |
+| 7 | **Piso ANTT** | Conferência do piso mínimo de frete |
+| 8 | **Manutenção** | Controle preventivo da frota |
+| 9 | **Jornada Lei 13.103** | Controle de jornada e descanso do motorista |
+| 10 | **Copiloto WhatsApp** | Mensagens prontas para motorista/cliente com número sanitizado |
+
+Além disso: assistente de IA no sistema para ajudar o usuário, backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
+
+## Como usar
+
+- **Online:** abra https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
+- **Local:** baixe o `index.html` e abra no navegador — é um arquivo único, sem instalação e sem build.
+
+Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar JSON para backup e troca de máquina.
+
+## Tecnologia
+
+- HTML, CSS e JavaScript puros (arquivo único `index.html`)
+- [MapLibre GL](https://maplibre.org/) — mapa 3D com tiles Esri / Carto / OpenStreetMap
+- [Leaflet](https://leafletjs.com/) — fallback do mapa se o CDN principal falhar
+- [OSRM](https://project-osrm.org/) — cálculo de rotas rodoviárias
+- `localStorage` — persistência local nesta versão demonstrativa
+- GitHub Pages — hospedagem da demonstração
+
+## Segurança
+
+- Escape de HTML em todos os dados digitados/importados (proteção anti-XSS)
+- Importação de backup JSON limitada a 2 MB
+- Configuração do Appwrite oculta do visitante (só aparece com `?admin=1`)
+- Número de WhatsApp sanitizado antes de montar o link
+- Headers de segurança preparados em `vercel.json` para hospedagem na Vercel
+- Nenhum segredo, chave ou senha no código
 
 ## Limites honestos
-- Frota/telemetria/bloqueio/cerca/alertas são **simulados**; sem rastreador real.
-- Sem login/multiusuário nesta versão; adaptador Appwrite existe no código, mas
-  **não está conectado** (sem endpoint/projeto configurado; barra de config só
-  aparece com `?admin=1`). Não vender como SaaS multi-cliente ainda.
-- Cálculos fiscais/ANTT/diesel/jornada são estimativas; validar com contador e
-  tabela oficial vigente.
-- O README original descrevia arquitetura React/Vite (`src/...`) que **não foi
-  enviada**; o que chegou e foi corrigido é o monolito `index.html`.
-  `package.json`/`vite.config.js` originais não são necessários nesta versão.
 
-## Correções 22/12/2026
-- Mapa: `maxZoom 17` + `maxzoom` por camada (era a causa de ficar "fora do ar"
-  ao aproximar além dos tiles), `minZoom`, `maxPitch`, troca de camada via
-  `style.load`, fallback Leaflet com marcadores e mensagem se CDN falhar.
-- Lateral: fixa (sticky) com rolagem própria no desktop; painéis Fase 2/3
-  dentro do conteúdo (antes quebravam o grid); mobile em 1 coluna.
-- Cor: gradiente ciano→violeta→rosa nos botões de ação, contraste de texto
-  secundário elevado, foco visível, `prefers-reduced-motion`.
-- Segurança: escape de HTML nos dados digitados/importados (anti-XSS),
-  import JSON limitado a 2 MB, barra de config Appwrite só com `?admin=1`.
-- Honestidade: selo "Protótipo demonstrativo", rodapé de limites,
-  "SIMULAÇÃO AO VIVO" no lugar de telemetria ao vivo.
-- Bug: `formatDateTime` com data inválida quebrava painel (RangeError).
+Transparência faz parte do produto. Nesta versão:
 
-## Prova
-Servidor local HTTP 200; `node --check` nos 5 scripts inline OK; screenshots
-desktop 1440px e mobile 390px (`preview-desktop.png`, `preview-mobile.png`).
-Mapa em si não renderizou no teste headless (CDN bloqueado no ambiente de
-teste) — conferir visual do mapa no navegador real antes de publicar.
+- ⚠️ **Frota, telemetria, bloqueio, cerca eletrônica e alertas são simulados.** O mapa e as rotas são reais; a posição dos caminhões, não — ainda não há GPS/rastreador conectado.
+- ⚠️ **Sem login e sem multiusuário.** Existe um adaptador Appwrite no código, mas ele **não está conectado** (sem endpoint/projeto configurado). Hoje não é um SaaS multi-cliente.
+- ⚠️ **Cálculos são estimativas de planejamento** (fiscal CBS/IBS, piso ANTT, diesel, jornada). Validar com contador e com a tabela oficial vigente antes de uso real.
+- ⚠️ Dados só neste navegador (`localStorage`); limpar o navegador apaga os cadastros sem backup exportado.
+
+## Roadmap
+
+1. **Appwrite conectado** — login, banco de dados e multiusuário (empresa, operador, motorista), com dados persistindo fora do navegador.
+2. **GPS ao vivo** — aplicativo do motorista enviando posição real para o Appwrite; o mapa passa a mostrar a frota de verdade, com histórico de trajeto.
+3. **Alertas reais** — cerca eletrônica, excesso de velocidade e manutenção vencida com notificação.
+4. **Validação com transportadora piloto** — cálculos conferidos com contador e operação real antes de qualquer venda como sistema de produção.
+5. **Planos e checkout** — somente depois da validação acima.
+
+## Estrutura do repositório
+
+```
+PRIME-TRACK-360/
+├── index.html    # aplicação completa (arquivo único)
+├── vercel.json   # headers de segurança (hospedagem Vercel)
+└── README.md     # este arquivo
+```
+
+## Autor
+
+**Soluções Digitais Dev1** — Salvador, BA
+📧 solucoesdigitaisdev1@gmail.com · 📷 [@solucoesdigitaisdev1](https://instagram.com/solucoesdigitaisdev1)
+
+---
+
+*PrimeTrack 360 é um protótipo demonstrativo. Não substitui rastreador veicular homologado, sistema fiscal ou orientação contábil/jurídica.*
