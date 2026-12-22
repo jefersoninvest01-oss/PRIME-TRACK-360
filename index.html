@@ -1794,9 +1794,28 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const msg=encodeURIComponent("Olá! Quero ativar o PrimeTrack 360 no plano "+plan+". Podem me passar os próximos passos?");
         window.location.href="mailto:solucoesdigitaisdev1@gmail.com?subject="+encodeURIComponent("PrimeTrack 360 — plano "+plan)+"&body="+msg;
       }
+      async function checkoutPlan(code,name,btn){
+        const status=document.getElementById("plan-checkout-status");
+        const say=m=>{if(status)status.textContent=m;if(window.toast)toast(m)};
+        let email=null;try{const e=sessionStorage.getItem("pt360_entry")||"";if(e.startsWith("appwrite:"))email=e.slice(9)}catch(err){}
+        if(btn){btn.disabled=true;btn.dataset.label=btn.textContent;btn.textContent="Abrindo checkout seguro…"}
+        say("Abrindo o checkout do Mercado Pago para o plano "+name+"…");
+        try{
+          const r=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan:code,email:email})});
+          const data=await r.json().catch(()=>({}));
+          if(r.ok&&data.checkout_url){say("Redirecionando para o Mercado Pago…");window.location.href=data.checkout_url;return}
+          if(r.status===503){say("Checkout online em configuração — vou abrir o e-mail para ativar com a Soluções Digitais Dev1.");setTimeout(()=>planInterest(name),900);return}
+          say(data.message||"Não foi possível abrir o checkout agora. Tente de novo ou fale com solucoesdigitaisdev1@gmail.com.");
+        }catch(err){
+          say("Checkout indisponível nesta hospedagem — vou abrir o e-mail para ativar com a Soluções Digitais Dev1.");
+          setTimeout(()=>planInterest(name),900);
+        }finally{
+          if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=btn.dataset.label||btn.textContent}
+        }
+      }
       function renderPlans(el){
         const plans=[
-          {name:"Essencial",price:"R$ 297",per:"por mês • para começar organizado",forWho:"Transportadora pequena (até 10 veículos) que hoje vive de planilha e WhatsApp e quer enxergar a operação.",cta:"Quero o Essencial",ghost:true,feats:[
+          {code:"essencial",name:"Essencial",price:"R$ 297",per:"por mês • para começar organizado",forWho:"Transportadora pequena (até 10 veículos) que hoje vive de planilha e WhatsApp e quer enxergar a operação.",cta:"Quero o Essencial",ghost:true,feats:[
             "Torre de Controle com mapa completo: ruas, satélite, escuro tático e relevo",
             "Pontos reais no mapa: apoio, oficinas, PRF/polícia, hospitais e pedágios",
             "Radar Zero Caminhão Vazio — carga de retorno para reduzir km vazio",
@@ -1807,7 +1826,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             "Backup dos dados (exportar/importar) e relatório em PDF",
             "1 usuário da central",
           ],no:["GPS real do motorista e alertas ao vivo","Checklist documental pré-saída","Suporte prioritário"]},
-          {name:"Profissional",price:"R$ 597",per:"por mês • o mais escolhido",forWho:"Transportadora em crescimento (até 40 veículos) que precisa de controle real da estrada, não só da tela.",badge:"★ MAIS ESCOLHIDO",feats:[
+          {code:"profissional",name:"Profissional",price:"R$ 597",per:"por mês • o mais escolhido",forWho:"Transportadora em crescimento (até 40 veículos) que precisa de controle real da estrada, não só da tela.",badge:"★ MAIS ESCOLHIDO",feats:[
             "Tudo do Essencial, sem tirar nada",
             "GPS real do motorista no celular (com permissão dele)",
             "Alertas reais: excesso de velocidade, cerca eletrônica e desvio de rota",
@@ -1819,7 +1838,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             "Até 5 usuários (central + motoristas)",
             "Suporte em horário comercial, resposta no mesmo dia útil",
           ],no:["Implantação assistida e treinamento da equipe","Relatórios executivos personalizados"]},
-          {name:"Enterprise",price:"R$ 1.197",per:"por mês • operação completa",forWho:"Transportadora estruturada (frota maior ou várias filiais) que quer a torre como centro da operação.",cta:"Falar com especialista",feats:[
+          {code:"enterprise",name:"Enterprise",price:"R$ 1.197",per:"por mês • operação completa",forWho:"Transportadora estruturada (frota maior ou várias filiais) que quer a torre como centro da operação.",cta:"Quero o Enterprise",feats:[
             "Tudo do Profissional, sem tirar nada",
             "Usuários ilimitados e perfis por função (central, motorista, financeiro)",
             "Implantação assistida: cadastro da frota e treinamento da equipe",
@@ -1834,10 +1853,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           <div class="plan-name">${p.name}</div><div class="plan-for">${p.forWho}</div>
           <div class="plan-price">${p.price}<small>/mês</small></div><div class="plan-per">${p.per}</div>
           <ul class="plan-feats">${p.feats.map(f=>`<li>${f}</li>`).join("")}${(p.no||[]).map(f=>`<li class="no">${f}</li>`).join("")}</ul>
-          <button class="plan-cta ${p.ghost?"ghost":""}" onclick="planInterest('${p.name}')">${p.cta||"Quero o "+p.name} →</button></article>`;
+          <button class="plan-cta ${p.ghost?"ghost":""}" onclick="checkoutPlan('${p.code}','${p.name}',this)">${p.cta||"Quero o "+p.name} →</button></article>`;
         el.innerHTML=`
-        <div class="disclaimer"><strong>Preço claro, sem letra miúda.</strong> Você escolhe o plano pelo tamanho da sua operação. A ativação é feita com a Soluções Digitais Dev1 — clique no plano e fale com a gente. Sem taxa escondida nesta página.</div>
-        <div class="plan-grid">${plans.map(card).join("")}</div>
+        <div class="disclaimer"><strong>Preço claro, sem letra miúda.</strong> Você escolhe o plano pelo tamanho da sua operação. Clique no plano e pague no checkout seguro do Mercado Pago (pagamento único de 30 dias, sem recorrência automática). Sem taxa escondida nesta página.</div>
+        <div class="plan-grid">${plans.map(card).join("")}</div><p id="plan-checkout-status" class="muted" role="status" style="text-align:center;min-height:1.4em"></p>
         <div class="card"><h3>Comparativo rápido</h3><div style="overflow:auto"><table class="compare">
           <tr><th>Recurso</th><th>Essencial<br>R$ 297</th><th>Profissional<br>R$ 597</th><th>Enterprise<br>R$ 1.197</th></tr>
           ${[["Mapa completo + pontos reais (apoio, PRF, hospital, pedágio)","✓","✓","✓"],
@@ -1865,7 +1884,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             <li>Pontos do mapa (oficinas, PRF, hospitais, pedágios) são dados da comunidade OpenStreetMap: reais, mas podem estar incompletos — não são lista oficial.</li>
             <li>Não emitimos CT-e/MDF-e/CIOT e não substituímos rastreador homologado nem seguradora.</li>
           </ul>
-          <p class="muted">Ativação: escolha o plano acima e fale com a Soluções Digitais Dev1. A cobrança e a liberação do acesso são combinadas diretamente com você — nenhum pagamento é feito nesta página.</p>
+          <p class="muted">Ativação: escolha o plano acima e pague no Mercado Pago. O valor é fixo no servidor (R$ 297 / R$ 597 / R$ 1.197), o pagamento é único de 30 dias e a liberação só acontece após a confirmação do Mercado Pago — o retorno do navegador sozinho não libera.</p>
         </div>`;
       }
 
@@ -5572,7 +5591,7 @@ const KB=[
 {id:11,k:"dre fechamento lucro margem frete minimo equilibrio viagem custo aprovar recusar",t:"Módulo 11 — Fechamento & DRE da Viagem: informe frete, km carregado/vazio, diesel, pedágio, motorista, manutenção, pneus, seguro, imposto e estadia. Ele mostra custo/km, margem, frete mínimo de equilíbrio e veredito APROVAR, REVISAR ou RECUSAR."},
 {id:1,k:"alerta sla auditoria geocerca cerca eta fase",t:"Abaixo dos módulos ficam Fase 2 (Alertas SLA & Auditoria) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico), para testar alertas, exportar CSV e simular entrada em zona de risco."},
 {id:1,k:"backup exportar importar json pdf imprimir resetar salvar dados",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Hoje os dados ficam neste navegador; Appwrite está configurado no módulo 12, mas o login ainda precisa ser provado com usuário real."},
-{id:14,k:"plano preco valor mensalidade essencial profissional enterprise ativar assinatura custo quanto",t:"Planos PrimeTrack 360: Essencial R$ 297/mês (mapa completo, DRE, diesel, ANTT, carga de retorno, estoque), Profissional R$ 597/mês (tudo do Essencial + GPS real do motorista, alertas, checklist pré-saída, jornada, manutenção e fiscal CBS/IBS) e Enterprise R$ 1.197/mês (tudo + usuários ilimitados, implantação assistida, treinamento e suporte prioritário). A ativação é com a Soluções Digitais Dev1 pelo botão do plano — nenhum pagamento nesta página. Limite honesto: Appwrite configurado, login ainda a provar com usuário real; sincronização com o banco depende de atributos/permissões."},
+{id:14,k:"plano preco valor mensalidade essencial profissional enterprise ativar assinatura custo quanto",t:"Planos PrimeTrack 360: Essencial R$ 297/mês (mapa completo, DRE, diesel, ANTT, carga de retorno, estoque), Profissional R$ 597/mês (tudo do Essencial + GPS real do motorista, alertas, checklist pré-saída, jornada, manutenção e fiscal CBS/IBS) e Enterprise R$ 1.197/mês (tudo + usuários ilimitados, implantação assistida, treinamento e suporte prioritário). O botão do plano abre o checkout seguro do Mercado Pago com preço fixo no servidor (pagamento único de 30 dias); a liberação só após confirmação do pagamento. Limite honesto: Appwrite configurado, login ainda a provar com usuário real; sincronização com o banco depende de atributos/permissões."},
 {id:1,k:"comecar inicio perdido ajuda tour onde clicar primeiro",t:"Comece pelo tour guiado. Depois: 1) veja a frota no mapa, 2) calcule a viagem no DRE (módulo 11), 3) confira piso ANTT e jornada antes de aceitar o frete."}
 ];
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
