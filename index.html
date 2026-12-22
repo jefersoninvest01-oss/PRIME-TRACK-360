@@ -943,6 +943,76 @@
     </style>
   </head>
   <body>
+
+<style id="pt-login-style">
+#pt-login-gate{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;font-family:Inter,system-ui,-apple-system,sans-serif;color:#f8fafc;background:radial-gradient(900px 520px at 15% 0%,rgba(0,229,255,.28),transparent 60%),radial-gradient(900px 560px at 90% 100%,rgba(255,46,166,.24),transparent 60%),radial-gradient(700px 500px at 80% 0%,rgba(124,77,255,.30),transparent 60%),linear-gradient(160deg,#2a2a32,#050506 70%)}
+#pt-login-gate.pt-hidden{display:none}
+.pt-login-card{margin:auto;width:min(460px,100%);background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.02)),linear-gradient(155deg,#3a3a44,#141418 55%,#050506);border:1px solid rgba(255,255,255,.30);border-radius:26px;padding:30px 28px;box-shadow:0 34px 90px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.35)}
+.pt-login-brand{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.pt-login-mark{width:54px;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:950;font-size:1.25rem;color:#fff;background:linear-gradient(120deg,#00e5ff,#7c4dff,#ff2ea6);box-shadow:0 12px 30px rgba(124,77,255,.55),inset 0 1px 0 rgba(255,255,255,.6)}
+.pt-login-brand h1{margin:0;font-size:1.55rem;line-height:1.1}
+.pt-login-brand small{display:block;color:#22d3ee;font-weight:700;letter-spacing:.9px;text-transform:uppercase;font-size:.68rem;margin-top:3px}
+.pt-login-sub{color:#cbd5e1;line-height:1.55;margin:10px 0 18px;font-size:.95rem}
+.pt-login-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:5px;margin-bottom:16px}
+.pt-login-tabs button{border:0;cursor:pointer;border-radius:10px;padding:11px;font-weight:850;color:#cbd5e1;background:transparent;font-size:.95rem}
+.pt-login-tabs button.active{color:#fff;background:linear-gradient(90deg,#0891b2,#7c3aed,#db2777);box-shadow:0 8px 22px rgba(124,77,255,.45)}
+.pt-login-field{display:block;margin:0 0 13px;font-size:.86rem;font-weight:750;color:#e2e8f0}
+.pt-login-field[hidden]{display:none!important}
+.pt-login-field input{width:100%;margin-top:6px;background:#050506;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:13px;padding:13px 14px;font-size:1rem;outline:none}
+.pt-login-field input:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.35)}
+.pt-login-pass{position:relative}
+.pt-login-pass input{padding-right:74px}
+.pt-login-show{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#7dd3fc;font-weight:800;cursor:pointer;padding:6px}
+.pt-login-main{width:100%;border:0;cursor:pointer;border-radius:14px;padding:15px;font-size:1.02rem;font-weight:950;color:#fff;background:linear-gradient(90deg,#00b0ff,#7c4dff,#ff2ea6);box-shadow:0 14px 34px rgba(124,77,255,.5),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .15s,box-shadow .15s}
+.pt-login-main:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 18px 40px rgba(255,46,166,.45)}
+.pt-login-main:disabled,.pt-login-demo:disabled{opacity:.55;cursor:wait}
+.pt-login-or{display:flex;align-items:center;gap:12px;color:#94a3b8;font-size:.82rem;margin:16px 0}
+.pt-login-or::before,.pt-login-or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.22)}
+.pt-login-demo{width:100%;cursor:pointer;border-radius:14px;padding:14px;font-size:.98rem;font-weight:900;color:#111827;background:linear-gradient(180deg,#f8fafc,#9ca3af);border:1px solid rgba(255,255,255,.6)}
+.pt-login-status{min-height:22px;margin:13px 0 0;font-size:.9rem;line-height:1.45;color:#cbd5e1}
+.pt-login-status.err{color:#fda4af}.pt-login-status.ok{color:#6ee7b7}
+.pt-login-note{margin:14px 0 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);color:#94a3b8;font-size:.82rem;line-height:1.55}
+#pt-session{border:1px solid rgba(255,255,255,.20);background:rgba(0,0,0,.35);border-radius:14px;padding:11px 12px;font-size:.84rem;line-height:1.45;color:#cbd5e1;word-break:break-word}
+#pt-session b{color:#fff}
+#pt-session button{margin-top:8px;cursor:pointer;border-radius:10px;padding:8px 12px;font-weight:850;border:1px solid rgba(255,255,255,.35);background:linear-gradient(180deg,#e5e7eb,#9ca3af);color:#111827}
+@media(max-width:520px){.pt-login-card{padding:24px 20px}}
+</style>
+
+<div id="pt-login-gate" role="dialog" aria-modal="true" aria-labelledby="pt-login-title">
+  <section class="pt-login-card">
+    <div class="pt-login-brand">
+      <span class="pt-login-mark" aria-hidden="true">PT</span>
+      <div><h1 id="pt-login-title">PrimeTrack 360</h1><small>Executive Control Tower</small></div>
+    </div>
+    <p class="pt-login-sub">Entre com sua conta para acessar a torre de controle da sua operação — ou explore primeiro na demonstração, sem cadastro.</p>
+    <div class="pt-login-tabs" role="tablist" aria-label="Entrar ou criar conta">
+      <button type="button" id="pt-tab-login" class="active" role="tab" aria-selected="true">Entrar</button>
+      <button type="button" id="pt-tab-register" role="tab" aria-selected="false">Criar conta</button>
+    </div>
+    <form id="pt-login-form" novalidate>
+      <label class="pt-login-field" id="pt-field-name" hidden>Nome / empresa
+        <input id="pt-login-name" type="text" autocomplete="organization" placeholder="Ex.: Transportadora Silva">
+      </label>
+      <label class="pt-login-field">E-mail
+        <input id="pt-login-email" type="email" autocomplete="username" required placeholder="voce@empresa.com.br">
+      </label>
+      <label class="pt-login-field">Senha
+        <span class="pt-login-pass">
+          <input id="pt-login-password" type="password" autocomplete="current-password" required placeholder="Sua senha">
+          <button type="button" class="pt-login-show" id="pt-login-show" aria-label="Mostrar senha">Mostrar</button>
+        </span>
+      </label>
+      <button class="pt-login-main" id="pt-login-submit" type="submit">Entrar</button>
+      <p class="pt-login-status" id="pt-login-status" aria-live="polite">Verificando se já existe uma sessão neste navegador…</p>
+    </form>
+    <div class="pt-login-or">ou</div>
+    <button type="button" class="pt-login-demo" id="pt-login-demo">▶ Entrar como demonstração (sem conta)</button>
+    <p class="pt-login-note"><strong>Transparência:</strong> o login é real (Appwrite) e sua senha nunca é salva nesta página. Na demonstração, a frota é simulada e os dados ficam só neste navegador. A sincronização dos dados da operação com o banco ainda está em validação — por isso o selo de protótipo demonstrativo continua dentro do sistema.</p>
+  </section>
+</div>
+<script>
+try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-gate").classList.add("pt-hidden")}catch(e){}
+</script>
     <aside>
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">PT</span>
@@ -953,7 +1023,8 @@
         <span class="badge" id="mode-badge">2027</span>
       </div>
       <nav id="nav"></nav>
-      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. Frota do mapa é simulada; GPS real do motorista no módulo 13 (com permissão). Appwrite configurado no módulo 12 — login ainda precisa ser provado com usuário real.</div>
+      <div id="pt-session" aria-live="polite">Verificando sessão…</div>
+      <div class="side-foot"><strong>Protótipo demonstrativo</strong>Dados locais neste navegador. Frota do mapa é simulada; GPS real do motorista no módulo 13 (com permissão). Entrada com login Appwrite ou demonstração. Dados da operação ainda locais; sincronização com o banco em validação.</div>
     </aside>
 
     <main>
@@ -1006,7 +1077,7 @@
 
       <section id="app-content"></section>
       <section id="pt360-extra" aria-label="Alertas, auditoria e geocercas"></section>
-      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota/telemetria do mapa e bloqueio são simulados. O módulo 13 usa o GPS real deste aparelho (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — sem enviar à central automaticamente ainda — Appwrite está configurado (módulo 12), mas envio/sincronização dependem de login provado, atributos e permissões das coleções. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
+      <footer class="demo-foot">PrimeTrack 360 — protótipo demonstrativo da Soluções Digitais Dev1. Frota/telemetria do mapa e bloqueio são simulados. O módulo 13 usa o GPS real deste aparelho (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — sem enviar à central automaticamente ainda — o login é feito na entrada (Appwrite), mas envio/sincronização ainda dependem de atributos e permissões das coleções. Cálculos fiscais (CBS/IBS), ANTT, diesel e jornada são estimativas para planejamento e devem ser validados com contador e com a tabela oficial vigente antes de uso real.</footer>
     </main>
 
     <div class="demo-seal">Protótipo demonstrativo • Soluções Digitais Dev1</div>
@@ -5483,6 +5554,7 @@
 <script>
 (function(){
 const KB=[
+{id:12,k:"login entrar conta senha cadastro registrar demo demonstracao sair usuario acesso",t:"Entrada do PrimeTrack: ao abrir o site aparece a tela de login. Você pode entrar com e-mail e senha (conta Appwrite), criar conta na aba Criar conta, ou tocar em Entrar como demonstração para explorar sem cadastro (frota simulada, dados só neste navegador). Para sair ou trocar de conta, use o botão na lateral esquerda. Senha nunca é salva nesta página."},
 {id:1,k:"hospital clinica emergencia samu ambulancia socorro saude rota",t:"Hospital/clínica na rota: abra o módulo 1 e olhe os pinos vermelhos ✚ no mapa — eles são buscados ao longo de toda a rota do veículo selecionado. Na legenda do mapa aparece o hospital/clínica mais próximo do veículo e a distância aproximada. Clique no pino ✚ para ver nome/telefone quando cadastrados no OpenStreetMap. Se não aparecer nenhum, aproxime o mapa (zoom) ou mova ao longo da rota. Emergência real: SAMU 192, Bombeiros 193, PRF 191."},
 {id:1,k:"mapa torre controle veiculo frota rota gps satelite ruas apoio oficina prf policia hospital pedagio",t:"Módulo 1 — Torre de Controle 3D: mapa com camadas (satélite, escuro tático, relevo e ruas), veículos, rota e pontos reais do OpenStreetMap: apoio, oficinas, PRF/polícia, hospitais e pedágios. A frota do mapa é simulada; o GPS real do motorista fica no módulo 13, com permissão."},
 {id:2,k:"radar carga vazia retorno caminhao vazio frete volta",t:"Módulo 2 — Radar Zero Caminhão Vazio: procure carga de retorno por região/raio para reduzir km vazio, veja empresa, contato e contrato."},
@@ -5534,7 +5606,117 @@ document.getElementById("pt360-next").onclick=()=>{if(cur<steps.length-1){cur++;
 document.getElementById("pt360-prev").onclick=()=>{if(cur>0){cur--;show()}};
 document.getElementById("pt360-skip").onclick=end;
 let done=new URLSearchParams(location.search).has("notour");try{done=done||localStorage.getItem("pt360_tour_done")==="1"}catch(e){}
-if(!done)setTimeout(()=>startTour(),900);
+if(!done)setTimeout(()=>{const g=document.getElementById("pt-login-gate");if(!g||g.classList.contains("pt-hidden"))startTour()},900);
+})();
+</script>
+
+
+<script id="primetrack-login-gate">
+(function(){
+  const gate=document.getElementById("pt-login-gate");
+  const form=document.getElementById("pt-login-form");
+  const statusEl=document.getElementById("pt-login-status");
+  const submitBtn=document.getElementById("pt-login-submit");
+  const demoBtn=document.getElementById("pt-login-demo");
+  const nameField=document.getElementById("pt-field-name");
+  const nameInput=document.getElementById("pt-login-name");
+  const emailInput=document.getElementById("pt-login-email");
+  const passInput=document.getElementById("pt-login-password");
+  const tabLogin=document.getElementById("pt-tab-login");
+  const tabRegister=document.getElementById("pt-tab-register");
+  const sessionBox=document.getElementById("pt-session");
+  let mode="login", busy=false;
+
+  function setStatus(msg,kind){statusEl.textContent=msg;statusEl.className="pt-login-status"+(kind?" "+kind:"")}
+  function setBusy(v){busy=v;submitBtn.disabled=v;demoBtn.disabled=v;
+    submitBtn.textContent=v?(mode==="login"?"Entrando…":"Criando conta…"):(mode==="login"?"Entrar":"Criar conta e entrar");}
+  function setMode(m){mode=m;
+    tabLogin.classList.toggle("active",m==="login");tabRegister.classList.toggle("active",m==="register");
+    tabLogin.setAttribute("aria-selected",m==="login");tabRegister.setAttribute("aria-selected",m==="register");
+    nameField.hidden=m!=="register";
+    passInput.autocomplete=m==="login"?"current-password":"new-password";
+    passInput.placeholder=m==="login"?"Sua senha":"Mínimo de 8 caracteres";
+    setBusy(false);setStatus(m==="login"?"Use o e-mail e a senha da sua conta PrimeTrack.":"Crie sua conta com e-mail e senha (mínimo de 8 caracteres).");
+    (m==="register"?nameInput:emailInput).focus();}
+  tabLogin.onclick=()=>setMode("login");
+  tabRegister.onclick=()=>setMode("register");
+  document.getElementById("pt-login-show").onclick=function(){
+    const show=passInput.type==="password";passInput.type=show?"text":"password";
+    this.textContent=show?"Ocultar":"Mostrar";passInput.focus();};
+
+  function renderSession(entry){
+    if(!sessionBox)return;
+    if(entry&&entry.startsWith("appwrite:")){
+      sessionBox.innerHTML="<b>Conta conectada</b><br>"+entry.slice(9).replace(/[<>&"]/g,"")+'<br><button type="button" id="pt-logout">Sair / trocar de conta</button>';
+    }else if(entry==="demo"){
+      sessionBox.innerHTML="<b>Modo demonstração</b><br>Frota simulada, dados só neste navegador.<br><button type=\"button\" id=\"pt-logout\">Entrar com conta</button>";
+    }else{
+      sessionBox.textContent="Sem sessão ativa.";
+      return;
+    }
+    const b=document.getElementById("pt-logout");
+    if(b)b.onclick=logout;
+  }
+  function enter(entry,msg){
+    try{sessionStorage.setItem("pt360_entry",entry)}catch(e){}
+    gate.classList.add("pt-hidden");renderSession(entry);
+    if(window.toast)toast(msg);
+    let tourDone=false;try{tourDone=localStorage.getItem("pt360_tour_done")==="1"}catch(e){}
+    if(!tourDone&&window.pt360StartTour)setTimeout(()=>window.pt360StartTour(),500);
+  }
+  async function logout(){
+    try{await window.PT_APPWRITE?.testConnection();await window.PT_APPWRITE?.logout();}catch(e){}
+    try{sessionStorage.removeItem("pt360_entry")}catch(e){}
+    renderSession(null);gate.classList.remove("pt-hidden");setMode("login");
+    setStatus("Sessão encerrada neste navegador. Entre novamente ou use a demonstração.","ok");
+  }
+  window.pt360Logout=logout;
+
+  function friendly(e){
+    const m=String(e&&e.message||e||"");
+    if(e&&e.code===401||/invalid credentials/i.test(m))return "E-mail ou senha incorretos. Confira e tente de novo — ou crie uma conta na aba ao lado.";
+    if(e&&e.code===409||/already exists/i.test(m))return "Este e-mail já tem conta. Use a aba Entrar com sua senha.";
+    if(/password/i.test(m)&&/8|length|short/i.test(m))return "A senha precisa ter pelo menos 8 caracteres.";
+    if(/failed to fetch|network|load|sdk|carregar/i.test(m))return "Não consegui falar com o servidor de login agora. Confira sua internet e tente de novo — ou entre como demonstração.";
+    return "Não foi possível concluir: "+m;
+  }
+
+  form.onsubmit=async(ev)=>{
+    ev.preventDefault();if(busy)return;
+    const email=emailInput.value.trim(),password=passInput.value,name=nameInput.value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setStatus("Informe um e-mail válido.","err");emailInput.focus();return}
+    if(mode==="register"&&password.length<8){setStatus("A senha precisa ter pelo menos 8 caracteres.","err");passInput.focus();return}
+    if(mode==="login"&&!password){setStatus("Informe sua senha.","err");passInput.focus();return}
+    setBusy(true);setStatus(mode==="login"?"Conectando à sua conta…":"Criando sua conta…");
+    try{
+      if(!window.PT_APPWRITE)throw new Error("Serviço de login indisponível nesta página.");
+      const res=mode==="login"?await window.PT_APPWRITE.login(email,password)
+                               :await window.PT_APPWRITE.register(email,password,name);
+      passInput.value="";
+      if(res&&res.ok&&res.user){
+        setStatus("✅ Bem-vindo, "+res.user.email,"ok");
+        enter("appwrite:"+res.user.email,mode==="login"?"Login realizado. Bem-vindo ao PrimeTrack 360!":"Conta criada. Bem-vindo ao PrimeTrack 360!");
+      }else{setBusy(false);setStatus("Login não configurado no servidor. Entre como demonstração por enquanto.","err")}
+    }catch(e){passInput.value="";setBusy(false);setStatus(friendly(e),"err")}
+  };
+
+  demoBtn.onclick=()=>{if(busy)return;enter("demo","Modo demonstração: frota simulada, dados só neste navegador.")};
+
+  // Estado inicial: demo/conta já escolhidos nesta aba, ou sessão Appwrite viva.
+  let entry=null;try{entry=sessionStorage.getItem("pt360_entry")}catch(e){}
+  renderSession(entry);
+  if(entry){gate.classList.add("pt-hidden")}
+  else{
+    setStatus("Verificando se já existe uma sessão neste navegador…");
+    (async()=>{
+      try{
+        const res=await window.PT_APPWRITE?.testConnection();
+        if(res&&res.user){enter("appwrite:"+res.user.email,"Sessão recuperada: "+res.user.email);return}
+        setStatus("Entre com sua conta ou explore na demonstração, sem cadastro.");
+      }catch(e){setStatus("Entre com sua conta ou explore na demonstração, sem cadastro.")}
+      emailInput.focus();
+    })();
+  }
 })();
 </script>
 

@@ -35,6 +35,8 @@ Nesta versão é um **protótipo demonstrativo**: o mapa é real (tiles ao vivo)
 | 14 | **Planos & Ativação** | Essencial **R$ 297/mês**, Profissional **R$ 597/mês** (mais escolhido) e Enterprise **R$ 1.197/mês**, com recursos detalhados por plano, comparativo, confiança e limites honestos. Ativação combinada com a Soluções Digitais Dev1 — **sem checkout/pagamento nesta página** |
 | 12 | **Checklist Pré-Saída & Appwrite** | CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada; liberação só com 100%. Appwrite **configurado** no site: endpoint NYC, projeto PrimeTrack 360, banco `primetrack_db`, coleções `audit_log`, `checklist_pre_saida` e `gps_readings`, plataforma Web cadastrada. Tela de testar conexão, criar conta, entrar e sair — login ainda precisa ser provado com usuário real |
 
+**Tela de entrada com login:** ao abrir, o site pede **e-mail e senha** (abas **Entrar** / **Criar conta**, login real via Appwrite, sessão recuperada automaticamente e botão **Sair / trocar de conta** na lateral) ou **Entrar como demonstração (sem conta)** — na demo a frota é simulada e os dados ficam só neste navegador. Senha nunca é salva na página.
+
 Além disso: **assistente IA local** (botão flutuante “IA Ajuda”, respostas programadas sobre todos os módulos, sem IA externa e sem enviar dados) com **tour guiado de 6 passos na primeira entrada** (reabrível pelo assistente), backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
 
 ## Como usar
@@ -68,13 +70,13 @@ Transparência faz parte do produto. Nesta versão:
 
 - ⚠️ **Frota/telemetria do mapa e bloqueio são simulados.** O Módulo 13 é real neste aparelho: GPS do celular do motorista (com permissão) + alertas de velocidade/cerca/desvio calculados e registrados **neste navegador**. A posição **não é enviada à central automaticamente** ainda (Appwrite configurado; falta provar login e definir atributos/permissões da coleção `gps_readings`), e o navegador pode pausar o GPS com a tela apagada — não substitui rastreador homologado.
 - ⚠️ **Pontos de interesse são dados abertos da comunidade OpenStreetMap** (apoio, oficinas, polícia/PRF, hospitais, pedágios): reais, mas podem estar incompletos ou desatualizados — não são lista oficial da PRF, de concessionárias nem de hospitais. A busca depende da API pública Overpass, que pode estar ocupada em alguns momentos.
-- ⚠️ **Login configurado, ainda a provar; sem multiusuário.** O Módulo 12 já vem com Appwrite pré-preenchido (endpoint NYC, projeto, banco e coleções) e botões de testar conexão/criar conta/entrar/sair, mas o login só estará provado quando um usuário real entrar, e a gravação no banco depende de atributos e permissões das coleções. Hoje ainda não é um SaaS multi-cliente.
+- ⚠️ **Login na entrada; sincronização ainda em validação; sem multiusuário.** A tela inicial tem Entrar/Criar conta via Appwrite (e modo demonstração sem conta), e o Módulo 12 mantém a configuração completa (endpoint NYC, projeto, banco e coleções). A gravação/sincronização dos dados da operação no banco ainda depende de atributos e permissões das coleções. Hoje ainda não é um SaaS multi-cliente.
 - ⚠️ **Cálculos são estimativas de planejamento** (fiscal CBS/IBS, piso ANTT, diesel, jornada). Validar com contador e com a tabela oficial vigente antes de uso real.
 - ⚠️ Dados só neste navegador (`localStorage`); limpar o navegador apaga os cadastros sem backup exportado.
 
 ## Roadmap
 
-1. **Provar login Appwrite e sincronização** — configuração já ligada no site; falta entrar com usuário real, definir atributos/permissões das coleções e multiusuário (empresa, operador, motorista), com dados persistindo fora do navegador.
+1. **Sincronização Appwrite** — tela de login já na entrada (Entrar/Criar conta/demonstração); falta definir atributos/permissões das coleções e multiusuário (empresa, operador, motorista), com dados persistindo fora do navegador.
 2. **GPS ao vivo na central** — Módulo 13 já lê o GPS real do motorista; falta enviar a posição ao Appwrite para a torre mostrar a frota de verdade, com histórico de trajeto.
 3. **Alertas na central** — velocidade/cerca/desvio já alertam no aparelho do motorista; falta a central receber e notificar o operador.
 4. **Validação com transportadora piloto** — cálculos conferidos com contador e operação real antes de qualquer venda como sistema de produção.
