@@ -916,6 +916,7 @@
           font-size: 9px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6);
           border: 2px solid #fff; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.55);
         }
+        .poi-pin.hospital{width:32px;height:32px;font-size:17px;background:#dc2626!important;border:3px solid #fff;box-shadow:0 0 0 4px rgba(220,38,38,.45),0 6px 18px rgba(0,0,0,.65);z-index:5}
         .poi-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid #fff; vertical-align: -1px; }
         .demo-seal {
           background: var(--gloss), linear-gradient(120deg, #1c1c22, #000);
@@ -1746,7 +1747,7 @@
               <div id="map"></div>
               <div class="map-legend" aria-label="Legenda dos pontos no mapa">
                 ${Object.values(POI_CATEGORIES).map((c) => `<span class="map-legend-item"><span class="poi-dot" style="background:${c.color}"></span>${c.label}</span>`).join("")}
-                <span id="poi-status" class="map-legend-status">Pontos reais OpenStreetMap no mapa</span>
+                <span id="poi-status" class="map-legend-status">Pontos reais OpenStreetMap no mapa</span><span id="hospital-nearest" class="map-legend-status" style="color:#fecaca;font-weight:700">✚ Hospital/clínica na rota: buscando…</span>
               </div>
             </div>
           </div>
@@ -1844,7 +1845,7 @@
         apoio: { label: "Pontos de Apoio", sigla: "AP", color: "#f59e0b", filter: '["amenity"~"^(fuel|parking|rest_area)$"]' },
         oficinas: { label: "Oficinas", sigla: "OF", color: "#a855f7", filter: '["shop"~"^(car_repair|tyres)$"]' },
         policia: { label: "PRF / Polícia", sigla: "PO", color: "#2563eb", filter: '["amenity"="police"]' },
-        hospital: { label: "Hospitais", sigla: "HO", color: "#dc2626", filter: '["amenity"~"^(hospital|clinic)$"]' },
+        hospital: { label: "Hospitais/Clínicas ✚", sigla: "✚", color: "#dc2626", filter: '["amenity"~"^(hospital|clinic)$"]' },
         pedagio: { label: "Pedágios", sigla: "PE", color: "#059669", filter: '["barrier"="toll_booth"]' },
       };
       const POI_ENDPOINTS = [
@@ -1874,16 +1875,17 @@
         if (!map3D || typeof maplibregl === "undefined") return;
         poiCache
           .filter((p) => state.poiLayers && state.poiLayers[p.cat])
-          .slice(0, 300)
+          .sort((a, b) => (b.cat === "hospital") - (a.cat === "hospital"))
+          .slice(0, 400)
           .forEach((p) => {
             const c = POI_CATEGORIES[p.cat];
             const pin = document.createElement("div");
-            pin.className = "poi-pin";
+            pin.className = "poi-pin" + (p.cat === "hospital" ? " hospital" : "");
             pin.style.background = c.color;
             pin.textContent = c.sigla;
             pin.title = p.name;
             const popup = new maplibregl.Popup({ offset: 16 }).setHTML(
-              `<div style="color:#0b1324;font-size:12px;line-height:1.45;"><strong>${esc(p.name)}</strong><br/>${esc(c.label)} • fonte OpenStreetMap${p.detail ? `<br/>${esc(p.detail)}` : ""}</div>`,
+              `<div style="color:#0b1324;font-size:12px;line-height:1.45;"><strong>${esc(p.name)}</strong><br/>${esc(c.label)} • fonte OpenStreetMap${p.detail ? `<br/>${esc(p.detail)}` : ""}${p.cat === "hospital" ? "<br/><b>Emergência: SAMU 192 • Bombeiros 193 • PRF 191</b>" : ""}</div>`,
             );
             poiMarkers.push(
               new maplibregl.Marker({ element: pin }).setLngLat([p.lon, p.lat]).setPopup(popup).addTo(map3D),
@@ -1891,17 +1893,40 @@
           });
       }
 
+      function updateNearestHospital() {
+        const el = document.getElementById("hospital-nearest");
+        const hosp = poiCache.filter((x) => x.cat === "hospital");
+        if (!el) return;
+        if (!hosp.length) { el.textContent = "✚ Nenhum hospital/clínica encontrado nesta área do OpenStreetMap — aproxime o mapa ou mova ao longo da rota."; return; }
+        const v = getSelectedVehicle();
+        const c = v ? getVehicleLiveCoords(v) : [map3D?.getCenter().lng, map3D?.getCenter().lat];
+        const rad = (d) => d * Math.PI / 180;
+        let best = null;
+        hosp.forEach((h) => { const dLat = rad(h.lat - c[1]), dLon = rad(h.lon - c[0]); const a = Math.sin(dLat/2)**2 + Math.cos(rad(c[1])) * Math.cos(rad(h.lat)) * Math.sin(dLon/2)**2; const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); if (!best || km < best.km) best = { ...h, km }; });
+        el.textContent = `✚ Mais próximo do veículo: ${best.name} • ~${best.km.toFixed(1).replace(".", ",")} km em linha reta (clique no pino vermelho)`;
+      }
       async function fetchPois() {
         const active = Object.keys(POI_CATEGORIES).filter((k) => state.poiLayers && state.poiLayers[k]);
         if (!map3D || !active.length) { poiCache = []; renderPoiMarkers(); return; }
         const center = map3D.getCenter();
         const zoom = map3D.getZoom();
         const radius = zoom <= 5 ? 250000 : zoom <= 6 ? 120000 : zoom <= 7 ? 60000 : zoom <= 8 ? 35000 : zoom <= 9 ? 20000 : 12000;
-        const parts = active.map((k) => {
+        const others = active.filter((k) => k !== "hospital").map((k) => {
           const f = POI_CATEGORIES[k].filter;
           return `node${f}(around:${radius},${center.lat.toFixed(5)},${center.lng.toFixed(5)});way${f}(around:${radius},${center.lat.toFixed(5)},${center.lng.toFixed(5)});`;
         }).join("");
-        const query = `[out:json][timeout:30];(${parts});out center qt 300;`;
+        // Hospitais/clínicas: busca ao longo de toda a rota do veículo
+        // selecionado (5 pontos do corredor), não só no centro do mapa,
+        // com limite próprio para não serem cortados pelos outros pontos.
+        const v = getSelectedVehicle();
+        const samples = [];
+        if (v && Array.isArray(v.origin) && Array.isArray(v.dest)) {
+          for (let i = 0; i <= 4; i++) samples.push([v.origin[0] + (v.dest[0] - v.origin[0]) * i / 4, v.origin[1] + (v.dest[1] - v.origin[1]) * i / 4]);
+        } else samples.push([center.lat, center.lng]);
+        const hospRadius = Math.max(50000, Math.min(radius, 90000));
+        const hosp = active.includes("hospital") ? samples.map(([la, lo]) =>
+          `node${POI_CATEGORIES.hospital.filter}(around:${hospRadius},${la.toFixed(5)},${lo.toFixed(5)});way${POI_CATEGORIES.hospital.filter}(around:${hospRadius},${la.toFixed(5)},${lo.toFixed(5)});`).join("") : "";
+        const query = `[out:json][timeout:30];(${hosp});out center qt 250;(${others});out center qt 250;`;
         const seq = ++poiFetchSeq;
         poiStatus("Buscando pontos…");
         for (const endpoint of POI_ENDPOINTS) {
@@ -1930,9 +1955,11 @@
                 detail: [t.operator, t.brand, t["addr:street"], t.phone || t["contact:phone"]].filter(Boolean).join(" • "),
               };
             }).filter(Boolean);
+            poiCache = [...new Map(poiCache.map((x) => [`${x.cat}|${x.name}|${x.lat.toFixed(4)}|${x.lon.toFixed(4)}`, x])).values()];
             renderPoiMarkers();
+            updateNearestHospital();
             const counts = active.map((k) => `${POI_CATEGORIES[k].label}: ${poiCache.filter((p) => p.cat === k).length}`).join(" • ");
-            poiStatus(`OpenStreetMap • raio ${Math.round(radius / 1000)} km`);
+            poiStatus(`OpenStreetMap • ${poiCache.filter((x) => x.cat === "hospital").length} hospitais/clínicas na rota/área`);
             return;
           } catch { /* tenta o próximo endpoint */ }
         }
@@ -5026,6 +5053,7 @@
 <script>
 (function(){
 const KB=[
+{id:1,k:"hospital clinica emergencia samu ambulancia socorro saude rota",t:"Hospital/clínica na rota: abra o módulo 1 e olhe os pinos vermelhos ✚ no mapa — eles são buscados ao longo de toda a rota do veículo selecionado. Na legenda do mapa aparece o hospital/clínica mais próximo do veículo e a distância aproximada. Clique no pino ✚ para ver nome/telefone quando cadastrados no OpenStreetMap. Se não aparecer nenhum, aproxime o mapa (zoom) ou mova ao longo da rota. Emergência real: SAMU 192, Bombeiros 193, PRF 191."},
 {id:1,k:"mapa torre controle veiculo frota rota gps satelite ruas apoio oficina prf policia hospital pedagio",t:"Módulo 1 — Torre de Controle 3D: mapa com camadas (satélite, escuro tático, relevo e ruas), veículos, rota e pontos reais do OpenStreetMap: apoio, oficinas, PRF/polícia, hospitais e pedágios. Atenção: GPS/telemetria ainda são simulados."},
 {id:2,k:"radar carga vazia retorno caminhao vazio frete volta",t:"Módulo 2 — Radar Zero Caminhão Vazio: procure carga de retorno por região/raio para reduzir km vazio, veja empresa, contato e contrato."},
 {id:3,k:"estoque wms giro pneu diesel ruptura almoxarifado",t:"Módulo 3 — Estoque & Giro (WMS): controle giro, capital parado, requisição por placa e alerta de itens com autonomia de até 5 dias."},
@@ -5047,12 +5075,12 @@ function add(text,who,id){const d=document.createElement("div");d.className="pt3
 function answer(q){add(q,"user");const n=norm(q);let best=null,score=0;KB.forEach(x=>{let sc=0;x.k.split(" ").forEach(w=>{if(n.includes(norm(w)))sc++});if(sc>score){score=sc;best=x}});setTimeout(()=>{if(best&&score)add(best.t,"bot",best.id);else add("Posso ajudar com mapa, carga de retorno, estoque, fiscal, diesel, ANTT, DRE/lucro, segurança, manutenção, jornada e WhatsApp. Toque em um atalho ou pergunte, por exemplo: “como calculo o frete mínimo?”","bot")},250)}
 document.getElementById("pt360-fab").onclick=()=>{panel.classList.toggle("open");if(panel.classList.contains("open")&&!msgs.children.length)add("Olá! Eu sou o assistente do PrimeTrack 360. Não se perca: pergunte qualquer coisa ou toque em um atalho. Também posso refazer o tour guiado.","bot")};
 document.getElementById("pt360-form").onsubmit=e=>{e.preventDefault();const i=document.getElementById("pt360-input");if(i.value.trim()){answer(i.value.trim());i.value=""}};
-const chips=[["▶ Refazer tour",null],["🗺 Mapa e pontos","mapa pontos apoio prf pedagio"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🧾 Fiscal 2027","fiscal cbs ibs"]];
+const chips=[["▶ Refazer tour",null],["🏥 Hospital na rota","hospital clinica rota"],["🗺 Mapa e pontos","mapa pontos apoio prf pedagio"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🧾 Fiscal 2027","fiscal cbs ibs"]];
 const box=document.getElementById("pt360-chips");chips.forEach(([label,q])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>q?answer(q):(panel.classList.remove("open"),startTour(true));box.appendChild(b)});
 // Tour
 const steps=[
 {sel:"aside",title:"Bem-vindo ao PrimeTrack 360 👋",text:"É muita informação, mas eu te guio. À esquerda fica o menu com todos os módulos, agrupados por Operação, Financeiro/Fiscal e Segurança/IA."},
-{sel:"#app-content",mod:1,title:"1. Mapa da Torre de Controle",text:"Aqui você vê frota, rota e camadas do mapa. Os pontos de apoio, oficinas, PRF/polícia, hospitais e pedágios já vêm no mapa. GPS ainda é simulado nesta vitrine."},
+{sel:"#app-content",mod:1,title:"1. Mapa da Torre de Controle",text:"Aqui você vê frota, rota e camadas. Hospital/clínica na rota = pino vermelho ✚ (buscado ao longo de toda a rota); na legenda aparece o mais próximo do veículo — clique no pino para detalhes. Apoio, oficinas, PRF e pedágios também já vêm no mapa. GPS ainda é simulado."},
 {sel:"#nav",mod:2,title:"2. Não volte vazio",text:"No Radar Zero Caminhão Vazio você procura carga de retorno. No Estoque (WMS), controla pneus, diesel e itens perto de acabar."},
 {sel:"#nav",mod:11,title:"3. Saiba se o frete dá lucro",text:"Fiscal, Diesel, Piso ANTT e principalmente o módulo 11 (DRE) mostram custo/km, margem e frete mínimo antes de aceitar a viagem."},
 {sel:"#nav",mod:9,title:"4. Segurança e lei",text:"Anti-Sinistro, Manutenção/Documentos e Jornada Lei 13.103 ajudam a evitar risco, vencimento e excesso de direção."},
