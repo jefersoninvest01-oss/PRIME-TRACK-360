@@ -659,6 +659,57 @@
           border-radius: 14px; max-height: none; overflow: visible; max-width: 100%; }
         .map-legend-status { display: block; flex: 1 1 100%; }
       }
+      /* ===== Inteligência da rota: cards grandes e legíveis ===== */
+      #route-intel-card,#route-intel-driver-card{scroll-margin-top:118px}
+      .route-intel-emergency{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:linear-gradient(90deg,rgba(220,38,38,.28),rgba(220,38,38,.10));border:1px solid rgba(248,113,113,.65);border-radius:14px;padding:12px 16px;font-size:1.02rem;font-weight:800;color:#fecaca;margin-bottom:14px}
+      .route-intel-summary{border:1px solid rgba(56,189,248,.55);border-radius:18px;padding:18px;background:linear-gradient(150deg,rgba(14,116,233,.20),rgba(20,34,59,.55) 55%,rgba(124,58,237,.16));margin-bottom:16px}
+      .route-intel-route{font-size:1.35rem;font-weight:900;line-height:1.3;color:#fff;overflow-wrap:anywhere}
+      .route-intel-route .plate{color:#7dd3fc}
+      .route-intel-sub{font-size:.98rem;line-height:1.55;color:#cbd5e1;margin-top:6px}
+      .route-intel-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+      .route-intel-chip{background:rgba(5,10,20,.55);border:1px solid rgba(148,197,255,.45);border-radius:999px;padding:7px 13px;font-size:.95rem;font-weight:700;color:#e0f2fe}
+      .route-intel-chip.warn{border-color:rgba(251,191,36,.7);color:#fde68a}
+      .route-intel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+      .route-intel-card{border:1px solid rgba(226,232,240,.22);border-left:6px solid #38bdf8;border-radius:18px;padding:18px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));min-width:0}
+      .route-intel-card[data-route-cat="posto"]{border-left-color:#f59e0b}
+      .route-intel-card[data-route-cat="descanso"]{border-left-color:#22c55e}
+      .route-intel-card[data-route-cat="policia"]{border-left-color:#60a5fa}
+      .route-intel-card[data-route-cat="oficinas"]{border-left-color:#a78bfa}
+      .route-intel-card[data-route-cat="hospital"]{border-left-color:#ef4444}
+      .route-intel-card[data-route-cat="pedagio"]{border-left-color:#facc15}
+      .route-intel-card[data-route-cat="altura"]{border-left-color:#fb923c}
+      .route-intel-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+      .route-intel-cat{font-size:1.08rem;font-weight:900;line-height:1.3;color:#fff}
+      .route-intel-count{flex:0 0 auto;background:rgba(56,189,248,.18);border:1px solid rgba(56,189,248,.55);color:#bae6fd;border-radius:999px;padding:4px 11px;font-size:.88rem;font-weight:800;white-space:nowrap}
+      .route-intel-next-label{margin-top:14px;font-size:.8rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#94a3b8}
+      .route-intel-name{margin-top:4px;font-size:1.22rem;font-weight:900;line-height:1.35;color:#fff;overflow-wrap:anywhere}
+      .route-intel-dist{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-top:10px}
+      .route-intel-km{font-size:1.9rem;font-weight:900;line-height:1;color:#7dd3fc}
+      .route-intel-dist-note{font-size:.95rem;color:#cbd5e1;line-height:1.45}
+      .route-intel-where{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+      .route-intel-where span{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 10px;font-size:.93rem;font-weight:700;color:#e2e8f0}
+      .route-intel-after{margin-top:14px;padding-top:12px;border-top:1px dashed rgba(226,232,240,.25);font-size:.98rem;line-height:1.55;color:#cbd5e1}
+      .route-intel-empty{margin-top:12px;font-size:1rem;line-height:1.6;color:#cbd5e1}
+      .route-intel-gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+      .route-intel-gap{border-radius:18px;padding:18px;border:1px solid rgba(251,191,36,.55);background:linear-gradient(160deg,rgba(245,158,11,.16),rgba(245,158,11,.04));font-size:1rem;line-height:1.6;color:#e2e8f0}
+      .route-intel-gap.ok{border-color:rgba(34,197,94,.55);background:linear-gradient(160deg,rgba(34,197,94,.15),rgba(34,197,94,.04))}
+      .route-intel-gap h4{margin:0 0 8px;font-size:1.08rem;color:#fff}
+      .route-intel-gap .big{font-size:1.7rem;font-weight:900;color:#fbbf24;line-height:1.15}
+      .route-intel-gap.ok .big{color:#4ade80}
+      .route-intel-details{margin-top:16px;border:1px solid rgba(226,232,240,.22);border-radius:16px;padding:6px 16px;background:rgba(255,255,255,.03)}
+      .route-intel-details>summary{cursor:pointer;font-size:1.02rem;font-weight:900;color:#e0f2fe;padding:12px 0;line-height:1.45}
+      .route-intel-details .muted,.route-intel-details li{font-size:.97rem;line-height:1.6}
+      .route-intel-source{margin-top:14px;font-size:.92rem;line-height:1.6;color:#94a3b8}
+      @media (max-width:640px){
+        .route-intel-grid,.route-intel-gaps{grid-template-columns:minmax(0,1fr)}
+        .route-intel-route{font-size:1.22rem}
+        .route-intel-card{padding:16px}
+        .route-intel-name{font-size:1.16rem}
+        .route-intel-km{font-size:1.75rem}
+        .route-intel-summary{padding:16px}
+        #route-intel-card,#route-intel-driver-card{scroll-margin-top:350px}
+      }
+
       @media print {
         aside,
         .topbar button,
@@ -3078,30 +3129,66 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const nome=v?esc(v.plate)+" • "+esc(v.originName)+" → "+esc(v.destName):esc(t.originName)+" → "+esc(t.destName);
         if(routeIntelStatus==="buscando"&&!poiCache.length)
           return `<p style="font-weight:700">⏳ Carregando pontos reais OpenStreetMap (base local) da rota ${nome}…</p>`;
+        const lists={};let totalPontos=0;
+        ROUTE_CATS.forEach(([cat])=>{lists[cat]=routePois(cat);totalPontos+=lists[cat].length});
         const cards=ROUTE_CATS.map(([cat,label])=>{
-          const list=routePois(cat);const first=list[0];
+          const list=lists[cat];const first=list[0];
           const body=first
-            ?`<strong>${esc(first.name)}${cat==="altura"&&first.maxheight!=null?` — máx. ${String(first.maxheight).replace(".",",")} m`:""}</strong><br><span class="muted">${routeFmtKm(first.km)} em linha reta • km ${Math.round(first.alongKm)} da rota${first.detail?" • "+esc(first.detail):""}</span>`
-              +(list[1]?`<br><span class="muted">Depois: ${esc(list[1].name)} (${routeFmtKm(list[1].km)})</span>`:"")
-            :poiCategoryStatus[cat]==="buscando"?`<span class="muted">⏳ Carregando esta categoria da base local…</span>`
-            :poiCategoryStatus[cat]==="falhou"?`<span class="muted">⚠️ Base local de pontos não carregou agora — toque em Atualizar pontos da rota.</span>`
-            :poiCategoryStatus[cat]==="parcial"?`<span class="muted">⚠️ Mostrando base local parcial nesta categoria — confira no local.</span>`
-            :`<span class="muted">Nenhum mapeado no OpenStreetMap neste corredor — não significa que não exista.</span>`;
-          return `<div class="kpi-card" data-route-cat="${cat}"><div class="muted">${label} (${list.length} no corredor)</div><div style="font-size:.98rem;line-height:1.45;margin-top:6px">${body}</div></div>`;
+            ?`<div class="route-intel-next-label">Mais perto do veículo agora</div>
+              <div class="route-intel-name">${esc(first.name)}${cat==="altura"&&first.maxheight!=null?` — máx. ${String(first.maxheight).replace(".",",")} m`:""}</div>
+              <div class="route-intel-dist"><span class="route-intel-km">${routeFmtKm(first.km)}</span><span class="route-intel-dist-note">em linha reta<br>a partir do veículo</span></div>
+              <div class="route-intel-where"><span>📍 km ${Math.round(first.alongKm)} da rota</span>${first.detail?`<span>${esc(first.detail)}</span>`:""}</div>`
+              +(list[1]?`<div class="route-intel-after"><strong>Depois dele:</strong> ${esc(list[1].name)}<br>${routeFmtKm(list[1].km)} em linha reta • km ${Math.round(list[1].alongKm)} da rota</div>`:"")
+            :poiCategoryStatus[cat]==="buscando"?`<p class="route-intel-empty">⏳ Carregando esta categoria da base local…</p>`
+            :poiCategoryStatus[cat]==="falhou"?`<p class="route-intel-empty">⚠️ A base local de pontos não carregou agora.<br>Toque em <strong>Atualizar pontos da rota</strong>.</p>`
+            :poiCategoryStatus[cat]==="parcial"?`<p class="route-intel-empty">⚠️ Mostrando base local parcial nesta categoria.<br>Confira no local.</p>`
+            :`<p class="route-intel-empty">Nenhum ponto mapeado no OpenStreetMap neste corredor.<br><strong>Isso não significa que não exista</strong> — confira no local.</p>`;
+          return `<article class="route-intel-card" data-route-cat="${cat}">
+            <div class="route-intel-card-head"><div class="route-intel-cat">${label}</div><span class="route-intel-count">${list.length} no corredor</span></div>
+            ${body}</article>`;
         }).join("");
         const gapApoio=routeGaps(["posto","descanso"],80);
         const gapPol=routeGaps(["policia"],120);
-        const avisos=[];
-        if(gapApoio.alerta)avisos.push(`⚠️ <strong>Trecho sem apoio mapeado:</strong> ~${Math.round(gapApoio.gapKm)} km sem posto/descanso no OpenStreetMap entre o km ${Math.round(gapApoio.fromKm)} e o km ${Math.round(gapApoio.toKm)} da rota — planeje combustível e parada antes de entrar nele. Ausência no mapa, não garantia de perigo nem de segurança.`);
-        if(gapPol.alerta)avisos.push(`⚠️ <strong>Trecho sem polícia mapeada:</strong> ~${Math.round(gapPol.gapKm)} km sem polícia/PRF no OpenStreetMap entre o km ${Math.round(gapPol.fromKm)} e o km ${Math.round(gapPol.toKm)} da rota — redobre a atenção, pare só em local iluminado e movimentado. Ausência no mapa, não garantia de perigo nem de segurança.`);
-        const lacunasHtml=poiCache.length?`<div class="disclaimer" data-route-gaps="apoio-policia" style="margin-top:12px;line-height:1.6">🛏 <strong>Maior lacuna de apoio/descanso:</strong> ~${Math.round(gapApoio.gapKm)} km sem posto/descanso mapeado no OpenStreetMap (km ${Math.round(gapApoio.fromKm)}–${Math.round(gapApoio.toKm)} da rota).<br>👮 <strong>Maior lacuna de polícia:</strong> ~${Math.round(gapPol.gapKm)} km sem polícia/PRF mapeada no OpenStreetMap (km ${Math.round(gapPol.fromKm)}–${Math.round(gapPol.toKm)} da rota).<br><span class="muted">Ausência no mapa não é garantia de perigo nem de segurança — planeje diesel, parada e descanso antes do trecho.</span></div>`:`<p class="muted" style="margin-top:12px">⏳ Lacunas de apoio/descanso e polícia: calculando a partir dos pontos da rota…</p>`;
-        return `<p style="font-weight:800;color:#fecaca;margin-top:0">🚨 Emergência: SAMU 192 • Bombeiros 193 • PRF 191 • Polícia 190</p><p class="muted" style="margin-top:0">Rota <strong>${nome}</strong> • distâncias em linha reta a partir de: <strong>${esc(ref.fonte)}</strong>. Pontos reais da comunidade OpenStreetMap (podem estar incompletos/desatualizados) — confira no local. © OpenStreetMap contributors.</p>
-        <div class="grid g-3">${cards}</div>
+        // Sem geometria OSRM da estrada, lacuna/km da rota seriam
+        // projecao em linha reta: nao apresentar como numero exato.
+        const _ep=routeEndpoints();
+        const geoOk=!!(routeGeometry&&routeGeometry.key===routeGeometryKey(_ep.A,_ep.B)&&routeGeometry.pts.length>1);
+        const gapCard=(icon,titulo,gap,acao)=>`<article class="route-intel-gap${gap.alerta?"":" ok"}">
+          <h4>${icon} ${titulo}</h4>
+          ${geoOk?`<div class="big">~${Math.round(gap.gapKm)} km</div>
+          <div>maior trecho sem ponto mapeado<br>entre o <strong>km ${Math.round(gap.fromKm)}</strong> e o <strong>km ${Math.round(gap.toKm)}</strong> da rota</div>
+          <div style="margin-top:8px">${gap.alerta?acao:"Sem lacuna longa mapeada neste corredor. Ainda assim, planeje as paradas."}</div>`
+          :`<div class="big">—</div><div>aguardando a geometria da estrada real (OSRM) para medir a lacuna exata — sem ela, não inventamos o número.</div>`}
+        </article>`;
+        const lacunasHtml=poiCache.length?`<div class="route-intel-gaps" data-route-gaps="apoio-policia">
+          ${gapCard("🛏","Apoio e descanso",gapApoio,"⚠️ <strong>Planeje diesel e parada antes</strong> de entrar neste trecho.")}
+          ${gapCard("👮","Polícia / PRF",gapPol,"⚠️ <strong>Redobre a atenção</strong> e pare só em local iluminado e movimentado.")}
+        </div>
+        <p class="route-intel-source">Lacuna = ausência de ponto no mapa OpenStreetMap. Não é garantia de perigo nem de segurança.</p>`
+          :`<p class="route-intel-empty" style="margin-top:12px">⏳ Calculando as lacunas de apoio e polícia a partir dos pontos da rota…</p>`;
+        const placa=v?esc(v.plate):"Rota";
+        const trecho=esc(t.originName)+" → "+esc(t.destName);
+        return `<div class="route-intel-emergency"><span>🚨 Emergência:</span><span>SAMU 192</span><span>Bombeiros 193</span><span>PRF 191</span><span>Polícia 190</span></div>
+        <section class="route-intel-summary" data-route-summary="${placa}">
+          <div class="route-intel-route"><span class="plate">${placa}</span> • ${trecho}</div>
+          <div class="route-intel-sub">O que tem <strong>nesta rota</strong>, categoria por categoria. Cada card mostra o ponto <strong>mais perto do veículo agora</strong>, a distância em linha reta e em que km da rota ele fica. Ao trocar o veículo, tudo abaixo muda para a rota dele.</div>
+          <div class="route-intel-chips">
+            <span class="route-intel-chip">🛣 ${fmtNum(t.distanceKm,0)} km de rota</span>
+            <span class="route-intel-chip">📍 ${totalPontos} pontos no corredor</span>
+            <span class="route-intel-chip${geoOk&&gapApoio.alerta?" warn":""}">🛏 Lacuna de apoio: ${geoOk?"~"+Math.round(gapApoio.gapKm)+" km":"medindo…"}</span>
+            <span class="route-intel-chip${geoOk&&gapPol.alerta?" warn":""}">👮 Lacuna de polícia: ${geoOk?"~"+Math.round(gapPol.gapKm)+" km":"medindo…"}</span>
+          </div>
+          <div class="route-intel-sub" style="margin-top:12px">Distâncias medidas a partir de: <strong>${esc(ref.fonte)}</strong>.${geoOk?"":"<br>⏳ Estrada real (OSRM) ainda não carregou: o <strong>km da rota</strong> nos cards é estimativa em linha reta até ela chegar."}</div>
+        </section>
+        <div class="route-intel-grid">${cards}</div>
         ${lacunasHtml}
-        ${avisos.length?`<div class="disclaimer" style="margin-top:12px">${avisos.join("<br><br>")}</div>`:`<p class="muted" style="margin-top:12px">✅ Sem lacuna longa de apoio/polícia mapeada neste corredor (limiares 80/120 km) — ainda assim, planeje as paradas.</p>`}
         ${alturaHtml()}
-        ${prfHtml()}
-        <p class="muted"><strong>Roubos de carga:</strong> ainda <strong>não</strong> temos fonte oficial integrada, então não afirmamos onde há mais roubo. Acidentes: histórico oficial PRF acima. Prevenção: não divulgar carga/rota, parar só em local iluminado/movimentado, manter GPS e cerca ativos. Emergência: <strong>Polícia 190 • PRF 191 • SAMU 192 • Bombeiros 193</strong>.</p>`;
+        <details class="route-intel-details">
+          <summary>📊 Acidentes PRF nesta rota e prevenção — ver detalhes</summary>
+          ${prfHtml()}
+          <p class="muted"><strong>Roubos de carga:</strong> ainda <strong>não</strong> temos fonte oficial integrada, então não afirmamos onde há mais roubo. Acidentes: histórico oficial PRF acima. Prevenção: não divulgar carga/rota, parar só em local iluminado/movimentado, manter GPS e cerca ativos. Emergência: <strong>Polícia 190 • PRF 191 • SAMU 192 • Bombeiros 193</strong>.</p>
+        </details>
+        <p class="route-intel-source">Pontos reais da comunidade OpenStreetMap (base local do Brasil) — podem estar incompletos ou desatualizados, confira no local. © OpenStreetMap contributors.</p>`;
       }
 
 
