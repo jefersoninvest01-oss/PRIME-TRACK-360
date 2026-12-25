@@ -6284,6 +6284,87 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         try{await window.PT_APPWRITE.logout();st.textContent="Sessão Appwrite encerrada neste navegador."}
         catch(e){st.textContent="Não saiu: "+(e.message||e)}
       }
+      // ===== Convite de motorista (empresa cadastra, motorista instala) =====
+      // Empresa informa e-mail -> convite Appwrite com papel "driver"
+      // (membership no servidor) + link de acesso ?driver=1 para enviar
+      // ao celular. Motorista aceita o convite, entra, instala o PWA e
+      // ve so a rota/GPS dele. Sem login de empresa nao finge convite.
+      function ptDriverAccessLink(){
+        return location.origin+location.pathname+"?driver=1";
+      }
+      function ptInviteDriverCardHtml(sfx){
+        if(ptIsDriver())return "";
+        const link=ptDriverAccessLink();
+        const empresa=(()=>{try{return localStorage.getItem("pt360_empresa")||""}catch{return""}})();
+        const wa="https://wa.me/?text="+encodeURIComponent("Olá! Você foi cadastrado como motorista no PrimeTrack 360. 1) Aceite o convite que chegou no seu e-mail. 2) Abra este link no celular: "+link+" 3) Entre com seu e-mail, instale na tela inicial e ative o GPS real no módulo 13.");
+        return `<div class="card" id="pt-invite-driver-${sfx}"><h3 style="margin-top:0">🚛 Cadastrar / convidar motorista</h3>
+          <p class="muted">A empresa cadastra o motorista pelo <b>e-mail</b>: ele recebe o convite com papel <b>motorista (driver)</b>, aceita, abre o <b>link de acesso</b> no celular, instala na tela inicial e já funciona — vendo só a rota e o GPS dele. A empresa monitora todos na torre (módulo 1).</p>
+          <div class="form-grid">
+            <label>Nome do motorista <input id="pt-invite-name-${sfx}" type="text" autocomplete="name" placeholder="Ex.: Carlos Mendes"></label>
+            <label>E-mail do motorista <input id="pt-invite-email-${sfx}" type="email" autocomplete="email" placeholder="motorista@exemplo.com.br"></label>
+            <label>Nome da empresa <input id="pt-invite-company-${sfx}" type="text" value="${esc(empresa)}" placeholder="Nome da transportadora"></label>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button class="action" id="pt-invite-btn-${sfx}" onclick="ptInviteDriverSubmit('${sfx}')">✉️ Convidar motorista</button>
+            <button class="secondary" onclick="ptInviteCopyLink('${sfx}')">📋 Copiar link de acesso</button>
+            <a class="secondary" style="padding:10px 14px;border-radius:12px;text-decoration:none" target="_blank" rel="noopener" href="${esc(wa)}">💬 Enviar link no WhatsApp</a>
+          </div>
+          <label style="display:block;margin-top:12px">Link de acesso do motorista
+            <input id="pt-invite-link-${sfx}" type="text" readonly value="${esc(link)}" onclick="this.select()" style="width:100%">
+          </label>
+          <p id="pt-invite-status-${sfx}" aria-live="polite" style="font-weight:700;margin-top:10px"></p>
+          <p class="muted">Passo a passo do motorista: aceitar o convite no e-mail → abrir o link → entrar com a conta → instalar na tela inicial (módulo 13) → marcar consentimento e ativar o GPS real. Sem aceitar o convite, o papel motorista não é liberado no servidor.</p>
+        </div>`;
+      }
+      async function ptInviteCopyLink(sfx){
+        const input=document.getElementById("pt-invite-link-"+sfx);
+        const link=input?input.value:ptDriverAccessLink();
+        const st=document.getElementById("pt-invite-status-"+sfx);
+        try{await navigator.clipboard.writeText(link);
+          if(st)st.textContent="✅ Link de acesso copiado: "+link;
+        }catch(e){if(input){input.focus();input.select()}
+          if(st)st.textContent="Link de acesso (copie o campo acima): "+link;}
+      }
+      async function ptInviteDriverSubmit(sfx){
+        const st=document.getElementById("pt-invite-status-"+sfx);
+        const btn=document.getElementById("pt-invite-btn-"+sfx);
+        const say=m=>{if(st)st.textContent=m;toast(m)};
+        const email=String(document.getElementById("pt-invite-email-"+sfx)?.value||"").trim().toLowerCase();
+        const name=String(document.getElementById("pt-invite-name-"+sfx)?.value||"").trim();
+        const company=String(document.getElementById("pt-invite-company-"+sfx)?.value||"").trim();
+        if(ptIsDriver()){say("Motorista não convida: só a empresa cadastra motoristas.");return}
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){say("Informe um e-mail válido do motorista para enviar o convite.");return}
+        const entry=ptEntry();
+        if(!entry.startsWith("appwrite:")){
+          say("Entre com a conta da empresa para convidar de verdade. Na demonstração nenhum convite é enviado — o link de acesso do motorista é "+ptDriverAccessLink());
+          return;
+        }
+        if(!window.PT_APPWRITE?.inviteDriver){say("Serviço de convite indisponível nesta página. Tente recarregar logado como empresa.");return}
+        if(btn){btn.disabled=true;btn.dataset.label=btn.textContent;btn.textContent="Enviando convite…"}
+        try{
+          let idn=await window.PT_APPWRITE.identity(true);
+          if(idn.role==="driver"){say("Sua conta é motorista: só o operador da empresa convida.");return}
+          if(!idn.team){
+            say("Criando a empresa no servidor para vincular o motorista…");
+            await window.PT_APPWRITE.createCompany(company||"Minha transportadora");
+            if(company)try{localStorage.setItem("pt360_empresa",company)}catch(e){}
+            idn=await window.PT_APPWRITE.identity(true);
+          }
+          const r=await window.PT_APPWRITE.inviteDriver(email,name||undefined);
+          say("✅ Convite enviado para "+email+" com papel motorista (driver). Envie também o link de acesso ao celular dele: "+ptDriverAccessLink()+" — ele aceita o convite no e-mail, entra, instala e ativa o GPS.");
+          if(window.PT_AUDIT?.log)PT_AUDIT.log({modulo:"MOTORISTA",acao:"CONVITE",entidade:email});
+          return r;
+        }catch(err){
+          say("Não consegui enviar o convite ("+String(err?.message||err).slice(0,160)+"). Confira login da empresa e o e-mail, e tente de novo. Nenhum convite foi confirmado.");
+        }finally{
+          if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=btn.dataset.label||"✉️ Convidar motorista"}
+        }
+      }
+      window.ptInviteDriverCardHtml=ptInviteDriverCardHtml;
+      window.ptInviteDriverSubmit=ptInviteDriverSubmit;
+      window.ptInviteCopyLink=ptInviteCopyLink;
+      window.ptDriverAccessLink=ptDriverAccessLink;
+
       function renderPreDeparture(el){
         const v=pt12State();const done=PT12_ITEMS.filter(([id])=>v[id]).length;const pct=Math.round(done/PT12_ITEMS.length*100);
         let cfg={endpoint:"https://nyc.cloud.appwrite.io/v1",projectId:"6b2556850003dd736c2b",databaseId:"6b25583c001323f34209",...(window.PT_APPWRITE?.defaultConfig||{}),...(()=>{try{const v=JSON.parse(localStorage.getItem("pt360_appwrite_cfg_v1"))||{};Object.keys(v).forEach(k=>{if(!v[k])delete v[k]});return v}catch{return{}}})()};
@@ -6301,6 +6382,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           ${PT12_ITEMS.map(([id,t,d])=>`<label class="pt12-item" style="display:flex!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:12px;align-items:center;padding:12px;border:1px solid #ffffff22;border-radius:14px;margin:8px 0;cursor:pointer"><input type="checkbox" ${v[id]?"checked":""} onchange="pt12Toggle('${id}',this.checked)" style="width:22px;height:22px;accent-color:#06b6d4"><span><strong>${t}</strong><br><span class="muted">${d}</span></span></label>`).join("")}
           <div class="row" style="margin-top:14px"><button class="action" onclick="pt12Release()">Liberar viagem</button><button class="secondary" onclick="pt12Reset()">Reiniciar checklist</button><button class="secondary" onclick="window.print()">Imprimir / PDF</button></div>
         </div>
+        ${ptInviteDriverCardHtml("12")}
         <div class="card"><h3>🔐 Appwrite — login, empresa e banco (configurado)</h3>
           <p class="muted">Já configurado: endpoint <b>nyc.cloud.appwrite.io</b>, projeto <b>PrimeTrack 360</b>, banco <b>primetrack_db</b> e coleções <b>audit_log</b>, <b>checklist_pre_saida</b> e <b>gps_readings</b>. Teste a conexão, crie um usuário ou entre com um existente. Senha nunca é salva aqui.</p>
           <div class="form-grid">
@@ -6558,6 +6640,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const cfg=pt13Cfg();const t=state.sharedTrip;const active=pt13Watch!=null;
         el.innerHTML=`
         <div class="disclaimer"><strong>GPS real, com a sua permissão.</strong> Este módulo usa a localização real <em>deste aparelho</em> (celular do motorista) para velocidade, cerca eletrônica e desvio da rota ${esc(t.originName)} → ${esc(t.destName)}. <strong>Envio à central:</strong> logado com sua conta, a posição é enviada ao Appwrite (<b>gps_readings</b>) a cada ~12s ou 100 m e aparece na torre (Módulo 1) como pino verde <b>GPS REAL</b>. Sem login/demonstração, fica só neste aparelho, na fila — o status abaixo diz a verdade. Mantenha esta tela aberta; com a tela apagada o navegador pode pausar o GPS. Link direto do motorista: <b>?driver=1</b></div>
+        ${ptInviteDriverCardHtml("13")}
         <div class="card"><h3 style="margin-top:0">📍 Posição real do motorista</h3>
           <p id="pt13-status" style="font-weight:700">${active?"🟢 GPS real ativo neste aparelho":"⚪ GPS parado. Toque em Ativar para compartilhar a posição real deste aparelho."}</p>
           <p id="pt13-send-status" style="font-weight:700">${pt13Queue().length?("🟠 Na fila neste aparelho: "+pt13Queue().length+" leitura(s) aguardando login/internet."):"⚪ Envio à central: aguardando ativar o GPS logado."}</p>
