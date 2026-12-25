@@ -1763,13 +1763,13 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       // fica TRAVADO aqui; o alternador so existe na demonstracao.
       // A trava de dados e a permissao de cada documento no Appwrite
       // (operador da empresa x motorista dono), nao esta tela.
-      let ptLockedRole=null;
-      window.ptLockedRole=()=>ptLockedRole;
+      let ptLockedRoleValue=null;
+      window.ptLockedRole=()=>ptLockedRoleValue;
       window.ptApplyServerIdentity=(idn,fleet)=>{
         if(!idn||!idn.role)return;
-        ptLockedRole=idn.role==="driver"?"motorista":"empresa";
-        state.userRole=ptLockedRole;
-        if(ptLockedRole==="motorista"){
+        ptLockedRoleValue=idn.role==="driver"?"motorista":"empresa";
+        state.userRole=ptLockedRoleValue;
+        if(ptLockedRoleValue==="motorista"){
           const mine=(fleet||state.fleet||[])[0];
           if(mine){state.driverVehicleId=mine.id;state.selectedVehicleId=mine.id;
             if(typeof syncSharedTripToVehicle==="function")syncSharedTripToVehicle(mine);}
@@ -1787,10 +1787,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       function ptVisibleFleet(){return ptIsDriver()?[ptDriverVehicle()].filter(Boolean):state.fleet}
       function ptRoleCanAccess(id){return PT_ROLE_MODULES[ptRole()].includes(id)}
       function setRole(role,vehicleId){
-        if(ptLockedRole){
+        if(ptLockedRoleValue){
           const want=role==="motorista"?"motorista":"empresa";
-          if(want!==ptLockedRole){toast("Seu papel ("+(ptLockedRole==="motorista"?"motorista":"empresa")+") vem do cadastro da empresa e nao pode ser trocado aqui.");return}
-          if(ptLockedRole==="motorista"&&vehicleId&&vehicleId!==state.driverVehicleId){
+          if(want!==ptLockedRoleValue){toast("Seu papel ("+(ptLockedRoleValue==="motorista"?"motorista":"empresa")+") vem do cadastro da empresa e nao pode ser trocado aqui.");return}
+          if(ptLockedRoleValue==="motorista"&&vehicleId&&vehicleId!==state.driverVehicleId){
             toast("Motorista ve so o veiculo definido pela empresa.");return}
         }
         state.userRole=role==="motorista"?"motorista":"empresa";
@@ -2200,7 +2200,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           { name: "Planos & Confiança", ids: [14] },
         ];
 
-        const locked=window.ptLockedRole?ptLockedRole():null;
+        const locked=typeof window.ptLockedRole==="function"?window.ptLockedRole():null;
         const roleBox=locked?`
           <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:12px;background:rgba(20,34,59,.55)">
             <div style="font-size:.72rem;font-weight:900;letter-spacing:.06em;color:var(--muted)">PAPEL DA CONTA (CADASTRO)</div>
