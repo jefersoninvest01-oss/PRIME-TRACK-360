@@ -84,7 +84,7 @@ async function sendConfirmationEmail({ to, plan, payment, activatedAt, expiresAt
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `primetrack-activation-${payment.id}` },
       body: JSON.stringify({
         from, to: [to], subject, text, html,
         reply_to: "solucoesdigitaisdev1@gmail.com",

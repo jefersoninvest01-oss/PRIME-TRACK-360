@@ -1,122 +1,67 @@
 # PrimeTrack 360 — Control Tower
-<img width="1344" height="756" alt="image_e2f54c09" src="https://github.com/user-attachments/assets/90244b44-c48f-41de-b04f-4f0d1943f8f1" />
 
+> **Torre de controle logística profissional** da **Soluções Digitais Dev1**, para a transportadora pequena/média que hoje vive de planilha e WhatsApp.
+>
+> **GPS pelo celular do motorista + DRE da viagem + piso ANTT**, com **preço público**, sem comprar rastreador e sem contrato escondido.
 
-> **Torre de controle logística profissional** da **Soluções Digitais Dev1** — operação, frota, custos e alertas em um só lugar.
+**Planos (preço na página):** Essencial **R$ 297**, Profissional **R$ 597**, Enterprise **R$ 1.197** — pagamento único de 30 dias via Mercado Pago, sem recorrência automática.
 
-**🔗 Site ao vivo (principal):** https://prime-track-360.vercel.app
+> ⚠️ **Status em 25/12/2026:** site e prospecção **suspensos pelo fundador** para correção e teste dos 9 itens de auditoria (GPS→central, dados no Appwrite, multiusuário, login, LGPD, avisos de cálculo, webhook, e-mail, Overpass). Correções feitas e testadas **localmente**; volta ao ar só com aprovação dele após teste real (celular + Appwrite real). Links abaixo são os endereços oficiais quando republicado.
+
+**🔗 Site principal:** https://prime-track-360.vercel.app
 **🪞 Espelho (GitHub Pages):** https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
-
-![Status](https://img.shields.io/badge/status-torre%20profissional-0ea5e9)
-![Stack](https://img.shields.io/badge/stack-HTML%20%2B%20CSS%20%2B%20JavaScript-blue)
-![Mapa](https://img.shields.io/badge/mapa-MapLibre%20GL%20%2B%20Leaflet-green)
 
 ---
 
-## O que é
+## Por que PrimeTrack
 
-O **PrimeTrack 360** é uma torre de controle para transportadoras e operações logísticas, criada para atacar as dores do dia a dia: frota sem visibilidade, retorno vazio, custo de diesel sem controle, risco de sinistro, piso de frete, manutenção vencida e jornada do motorista.
+Grandes plataformas cobram por contrato, exigem hardware ou focam no embarcador/agro. O PrimeTrack foca na **decisão de frete da transportadora pequena**:
 
-Nesta versão é uma **torre de controle profissional**: o mapa é real (tiles ao vivo), os cálculos rodam no navegador e os dados ficam salvos localmente. A frota do mapa é **simulada**, mas o **Módulo 13 usa o GPS real do aparelho do motorista** (com permissão) e gera alertas reais de velocidade, cerca e desvio neste navegador — ainda sem envio à central (ver [Limites honestos](#limites-honestos)).
+- **GPS pelo celular** do motorista (com consentimento LGPD) aparece na torre como pino verde **GPS REAL**, separado da frota simulada de demonstração.
+- **DRE da viagem**: custo completo, margem, frete mínimo de equilíbrio e veredito aprovar/revisar/recusar antes de aceitar a carga.
+- **Piso ANTT** conferido na mesma tela da decisão.
+- **Checklist pré-saída, jornada Lei 13.103, manutenção, radar de retorno e copiloto WhatsApp** no mesmo lugar.
+- **Dados por empresa** no Appwrite (frota, viagens, checklist), com cache offline no navegador.
 
 ## Módulos
 
 | # | Módulo | O que faz |
 |---|--------|-----------|
-| 1 | **Torre de Controle 3D** | Mapa MapLibre GL com camadas satélite com ruas/nomes, escuro tático legível, relevo e ruas (OpenStreetMap), pontos reais do OpenStreetMap sempre no mapa, com legenda compacta (pontos de apoio, oficinas, PRF/polícia, pedágios e **hospitais/clínicas ✚ buscados ao longo de toda a rota do veículo selecionado, com o mais próximo indicado na legenda**, via Overpass), marcadores de veículos, rota calculada via OSRM e fallback Leaflet |
-| 2 | **Radar de carga de retorno** | Oportunidades de frete de retorno para reduzir quilômetro vazio |
-| 3 | **Estoque WMS** | Controle de estoque/armazém integrado à operação |
-| 4 | **Simulador fiscal CBS/IBS** | Estimativa de impacto da Reforma Tributária no frete |
-| 5 | **Roteirizador + diesel S10** | Custo de rota e combustível para precificar a viagem |
-| 6 | **Anti-sinistro** | Gestão de risco, cerca eletrônica e bloqueio (simulados nesta versão) |
-| 7 | **Piso ANTT** | Conferência do piso mínimo de frete |
-| 8 | **Manutenção** | Controle preventivo da frota |
-| 9 | **Jornada Lei 13.103** | Controle de jornada e descanso do motorista |
-| 10 | **Copiloto WhatsApp** | Mensagens prontas para motorista/cliente com número sanitizado |
-| 11 | **Fechamento & DRE da Viagem** | Custo real por viagem (diesel, km vazio, pedágio, motorista, manutenção, pneus, seguro, imposto, estadia), margem, frete mínimo de equilíbrio, veredito aprovar/revisar/recusar, histórico salvo e exportação CSV |
-| 13 | **GPS Real do Motorista & Alertas** | Posição/velocidade reais deste aparelho via Geolocation (só com permissão, link direto `?driver=1`), cerca eletrônica definida no local, desvio da rota origem→destino, alertas na tela + vibração + notificação opcional, limites configuráveis e histórico salvo. Ainda **não envia à central automaticamente** (Appwrite configurado; envio depende de login provado e permissões); tela precisa ficar aberta |
-| 14 | **Planos & Ativação** | Essencial **R$ 297/mês**, Profissional **R$ 597/mês** (mais escolhido) e Enterprise **R$ 1.197/mês**, com recursos detalhados por plano, comparativo, confiança e limites honestos. Botão do plano (conta logada) abre o **checkout Mercado Pago** (`/api/checkout`, preço fixo no servidor, pagamento único de **30 dias**); webhook `/api/mercadopago-webhook` valida assinatura + pagamento aprovado/BRL/valor exato, grava a ativação no Appwrite, **libera os módulos do plano** e envia **confirmação por e-mail via Resend** (plano, ativação e vencimento) |
-| 12 | **Checklist Pré-Saída & Appwrite** | CT-e, MDF-e, CIOT, RNTRC, seguros, CNH, veículo, carga, rota e jornada; liberação só com 100%. Appwrite **configurado** no site: endpoint NYC, projeto PrimeTrack 360, banco `primetrack_db`, coleções `audit_log`, `checklist_pre_saida` e `gps_readings`, plataforma Web cadastrada. Tela de testar conexão, criar conta, entrar e sair — login ainda precisa ser provado com usuário real |
+| 1 | Torre de Controle 3D | Mapa com camadas (satélite/ruas/escuro/relevo), pontos reais OpenStreetMap com cache e atribuição © OpenStreetMap contributors, GPS real recebido na central |
+| 2 | Radar de carga de retorno | Reduzir quilômetro vazio |
+| 3 | Estoque WMS | Estoque/armazém da operação |
+| 4 | Simulador fiscal CBS/IBS | Estimativa da Reforma Tributária, com aviso de planejamento |
+| 5 | Roteirizador + diesel S10 | Custo de rota e combustível |
+| 6 | Anti-sinistro | Risco e cerca eletrônica (bloqueio simulado) |
+| 7 | Piso ANTT | Piso mínimo de frete, com aviso para conferir na calculadora oficial |
+| 8 | Manutenção | Preventiva da frota |
+| 9 | Jornada Lei 13.103 | Direção contínua, pausa e descanso, com aviso jurídico |
+| 10 | Copiloto WhatsApp | Resumo pronto para motorista/cliente |
+| 11 | Fechamento & DRE da Viagem | Lucro por viagem, histórico e CSV |
+| 12 | Checklist Pré-Saída & Appwrite | Documentos e liberação só com 100% |
+| 13 | GPS Real do Motorista & Alertas | Consentimento LGPD, envio à central logado, fila offline, excluir meus dados |
+| 14 | Planos & Ativação | Preços públicos, checkout Mercado Pago, ativação automática |
 
-**Tela de entrada com login:** ao abrir, o site pede **e-mail e senha** (abas **Entrar** / **Criar conta**, login real via Appwrite, sessão recuperada automaticamente e botão **Sair / trocar de conta** na lateral) ou **Entrar como demonstração (sem conta)** — na demo a frota é simulada e os dados ficam só neste navegador. Senha nunca é salva na página.
+## Como funciona de verdade
 
-Além disso: **assistente IA local** (botão flutuante “IA Ajuda”, respostas programadas sobre todos os módulos, sem IA externa e sem enviar dados) com **tour guiado de 6 passos na primeira entrada** (reabrível pelo assistente), backup com **exportação/importação JSON** e interface responsiva (desktop e mobile).
-
-## Telas
-
-### Entrada
-![PrimeTrack 360 — tela de login](docs/login.svg)
-
-### Fechamento & DRE da Viagem
-![PrimeTrack 360 — DRE da viagem](docs/dre.svg)
-
-### GPS Real do Motorista & Alertas
-![PrimeTrack 360 — GPS real e alertas](docs/gps-real.svg)
-
-### Planos & Ativação
-![PrimeTrack 360 — planos](docs/planos.svg)
-
-## Como usar
-
-- **Online (principal, Vercel):** abra https://prime-track-360.vercel.app
-- **Online (espelho, GitHub Pages):** abra https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
-- **Local:** baixe o `index.html` e abra no navegador — é um arquivo único, sem instalação e sem build.
-
-Os dados cadastrados ficam no `localStorage` do navegador. Use exportar/importar JSON para backup e troca de máquina.
-
-## Tecnologia
-
-- HTML, CSS e JavaScript puros (arquivo único `index.html`)
-- [MapLibre GL](https://maplibre.org/) — mapa 3D com tiles Esri / OpenStreetMap e pontos de interesse reais via Overpass (OpenStreetMap)
-- [Leaflet](https://leafletjs.com/) — fallback do mapa se o CDN principal falhar
-- [OSRM](https://project-osrm.org/) — cálculo de rotas rodoviárias
-- `localStorage` — persistência local nesta versão demonstrativa
-- Vercel — hospedagem principal (https://prime-track-360.vercel.app), com headers de segurança em `vercel.json`
-- GitHub Pages — hospedagem espelho da demonstração
-
-## Segurança
-
-- Escape de HTML em todos os dados digitados/importados (proteção anti-XSS)
-- Importação de backup JSON limitada a 2 MB
-- Configuração do Appwrite oculta do visitante (só aparece com `?admin=1`)
-- Número de WhatsApp sanitizado antes de montar o link
-- Headers de segurança em `vercel.json` na Vercel: CSP restritiva, HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy (geolocalização só do próprio site), COOP/CORP — detalhes em `SECURITY.md`
-- Dependabot (`.github/dependabot.yml`) monitorando o repositório
-- Nenhum segredo, chave ou senha no código
+- **Login real** (Appwrite): criar conta, entrar, sessão recuperada ao recarregar, sair/trocar de conta. Demonstração sem conta é vitrine, com dados só no navegador e rotulada como tal.
+- **Empresa isolada:** cada conta tem `company_id` e papel (operador/motorista). Operador vê a empresa; motorista vê só o dele. Trocar de conta no mesmo navegador não mistura cache.
+- **Sincronização:** logado, frota/viagens/checklist vão para as coleções Appwrite `fleet`/`trips`/`checklists`; o navegador guarda cache offline e reenvia ao voltar a internet. Conflito: vale a gravação mais recente (timestamp).
+- **GPS:** só após consentimento explícito e permissão do aparelho; envia a cada ~12s/100m para `gps_readings`; sem login/internet fica na fila local e a tela diz isso. Retenção declarada: 90 dias. Botão **Excluir meus dados de localização** apaga aparelho + Appwrite.
+- **Pagamento:** preço fixo no servidor (297/597/1.197), `init_point` do Mercado Pago, webhook com assinatura HMAC-SHA256, ativação idempotente de 30 dias e e-mail de confirmação via Resend quando o domínio estiver verificado — sem configuração, o sistema diz `not_configured`, não finge envio.
 
 ## Limites honestos
 
-Transparência faz parte do produto. Nesta versão:
+- Frota ▲ do mapa e bloqueio são **simulados** (demonstração); GPS real é o pino verde 📍 do celular, com a tela aberta — **não substitui rastreador homologado**.
+- Cálculos fiscais/ANTT/jornada/DRE são **estimativas de planejamento**, não base fiscal/jurídica; valide com contador, calculadora oficial ANTT e RH/jurídico.
+- Checklist **não emite** CT-e/MDF-e/CIOT.
+- Pontos do mapa são dados da comunidade OpenStreetMap via Overpass (com cache de 15 min); podem estar incompletos.
+- Correções de 25/12/2026 foram provadas **localmente com mocks** (22/22 headless + 10/10 API). Falta a prova no Appwrite real, no celular e no primeiro pagamento — por isso o site segue suspenso até o fundador aprovar.
 
-- ⚠️ **Frota/telemetria do mapa e bloqueio são simulados.** O Módulo 13 é real neste aparelho: GPS do celular do motorista (com permissão) + alertas de velocidade/cerca/desvio calculados e registrados **neste navegador**. A posição **não é enviada à central automaticamente** ainda (Appwrite configurado; falta provar login e definir atributos/permissões da coleção `gps_readings`), e o navegador pode pausar o GPS com a tela apagada — não substitui rastreador homologado.
-- ⚠️ **Pontos de interesse são dados abertos da comunidade OpenStreetMap** (apoio, oficinas, polícia/PRF, hospitais, pedágios): reais, mas podem estar incompletos ou desatualizados — não são lista oficial da PRF, de concessionárias nem de hospitais. A busca depende da API pública Overpass, que pode estar ocupada em alguns momentos.
-- ⚠️ **Login na entrada; sincronização ainda em validação; sem multiusuário.** A tela inicial tem Entrar/Criar conta via Appwrite (e modo demonstração sem conta), e o Módulo 12 mantém a configuração completa (endpoint NYC, projeto, banco e coleções). A gravação/sincronização dos dados da operação no banco ainda depende de atributos e permissões das coleções. Hoje ainda não é um SaaS multi-cliente.
-- ⚠️ **Cálculos são estimativas de planejamento** (fiscal CBS/IBS, piso ANTT, diesel, jornada). Validar com contador e com a tabela oficial vigente antes de uso real.
-- ⚠️ Dados só neste navegador (`localStorage`); limpar o navegador apaga os cadastros sem backup exportado.
+## Tecnologia e segurança
 
-## Roadmap
-
-1. **Sincronização Appwrite** — tela de login já na entrada (Entrar/Criar conta/demonstração); falta definir atributos/permissões das coleções e multiusuário (empresa, operador, motorista), com dados persistindo fora do navegador.
-2. **GPS ao vivo na central** — Módulo 13 já lê o GPS real do motorista; falta enviar a posição ao Appwrite para a torre mostrar a frota de verdade, com histórico de trajeto.
-3. **Alertas na central** — velocidade/cerca/desvio já alertam no aparelho do motorista; falta a central receber e notificar o operador.
-4. **Validação com transportadora piloto** — cálculos conferidos com contador e operação real antes de qualquer venda como sistema de produção.
-5. **Checkout + ativação automática** — `/api/checkout` (preços fixos 297/597/1.197), webhook validado, ativação de 30 dias gravada no Appwrite (`audit_log`, idempotente), trava por plano na tela (conta logada sem plano ativo vê só Planos; Essencial sem GPS/checklist/fiscal; Profissional/Enterprise com todos os módulos; demonstração aberta como vitrine) conferida no servidor em `/api/plan-status` com JWT do Appwrite, e e-mail de confirmação via Resend. Para o e-mail sair de verdade faltam `RESEND_API_KEY` + `ALERT_EMAIL_FROM` (remetente de domínio verificado no Resend) nas variáveis da Vercel — sem isso o webhook devolve `email:"not_configured"` e **não finge envio**, mas a liberação continua registrada. Virada completa só provada no primeiro pagamento real aprovado.
-
-## Estrutura do repositório
-
-```
-PRIME-TRACK-360/
-├── index.html    # aplicação completa (arquivo único)
-├── api/          # funções serverless Vercel: checkout, webhook Mercado Pago, e-mail Resend, status do plano
-├── vercel.json   # headers de segurança (hospedagem Vercel)
-└── README.md     # este arquivo
-```
+HTML/CSS/JavaScript em arquivo único, MapLibre GL + Leaflet (fallback), OSRM, Appwrite (login/banco), funções serverless Vercel em `api/`, headers de segurança em `vercel.json`, escape anti-XSS, nenhum segredo no código. Esquema das coleções e passos de console: `APPWRITE-SCHEMA.md`. Relatório das correções: `provas-correcoes/RELATORIO-ITENS-2-9.md`.
 
 ## Autor
 
-**Soluções Digitais Dev1** — Salvador, BA
-📧 solucoesdigitaisdev1@gmail.com · 📷 [@solucoesdigitaisdev1](https://instagram.com/solucoesdigitaisdev1)
-
----
-
-*PrimeTrack 360 é uma torre de controle logística profissional. Não substitui rastreador veicular homologado, sistema fiscal ou orientação contábil/jurídica.*
+**Soluções Digitais Dev1** — Salvador, BA · solucoesdigitaisdev1@gmail.com · [@solucoesdigitaisdev1](https://instagram.com/solucoesdigitaisdev1)

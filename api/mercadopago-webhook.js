@@ -189,3 +189,5 @@ module.exports = async (req, res) => {
     payment_id: String(payment.id),
   });
 };
+
+module.exports._test = { signatureValid, activationDocId };

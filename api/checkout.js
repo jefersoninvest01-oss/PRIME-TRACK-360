@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
   try {
     mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-Idempotency-Key": externalReference },
       body: JSON.stringify(preference),
     });
     data = await mpRes.json().catch(() => ({}));

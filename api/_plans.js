@@ -18,7 +18,7 @@ const PLANS = {
   enterprise: { code: "enterprise", name: "Enterprise", price: 1197, days: PLAN_DAYS, modules: PLAN_MODULES.enterprise },
 };
 
-const SITE_URL = (process.env.SITE_URL || "https://prime-track-360.vercel.app").replace(/\/+$/, "");
+const SITE_URL = (process.env.APP_URL || process.env.SITE_URL || "https://prime-track-360.vercel.app").replace(/\/+$/, "");
 
 function getPlan(code) {
   if (typeof code !== "string") return null;
