@@ -2705,6 +2705,16 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       const POI_CACHE_KEY="pt360_poi_cache_v2", POI_CACHE_TTL=6*60*60*1000;
       function poiCacheRead(){try{return JSON.parse(localStorage.getItem(POI_CACHE_KEY))}catch{return null}}
       function poiCacheWrite(key,pois,complete){try{localStorage.setItem(POI_CACHE_KEY,JSON.stringify({at:Date.now(),key,complete:complete!==false,pois:pois.slice(0,600)}))}catch{}}
+      // Cache POR CATEGORIA (25/12, lote2): falha de uma categoria nao
+      // invalida nem bloqueia as outras; cada uma tem validade propria.
+      const POI_CAT_CACHE_KEY="pt360_poi_cat_v1";
+      let poiCategoryStatus={}; // cat -> buscando|ok|cache|falhou|cache-antigo
+      window.__ptPoiCategoryStatus=poiCategoryStatus;
+      function poiCatCacheAll(){try{return JSON.parse(localStorage.getItem(POI_CAT_CACHE_KEY))||{}}catch{return{}}}
+      function poiCatCacheRead(routeKey,cat){const e=poiCatCacheAll()[routeKey+"|"+cat];return e&&Array.isArray(e.pois)?e:null}
+      function poiCatCacheWrite(routeKey,cat,pois){try{const all=poiCatCacheAll();all[routeKey+"|"+cat]={at:Date.now(),pois:pois.slice(0,200)};
+        const keys=Object.keys(all);if(keys.length>60)keys.sort((a,b)=>(all[a].at||0)-(all[b].at||0)).slice(0,keys.length-60).forEach(k=>delete all[k]);
+        localStorage.setItem(POI_CAT_CACHE_KEY,JSON.stringify(all))}catch{}}
       // ===== Inteligência de rota do motorista (25/12/2026) =====
       // REAL: POIs OpenStreetMap/Overpass ao longo do corredor
       // origem→destino do veículo selecionado. NÃO há fonte oficial de
@@ -2764,6 +2774,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           const body=first
             ?`<strong>${esc(first.name)}${cat==="altura"&&first.maxheight!=null?` — máx. ${String(first.maxheight).replace(".",",")} m`:""}</strong><br><span class="muted">${routeFmtKm(first.km)} em linha reta • km ${Math.round(first.alongKm)} da rota${first.detail?" • "+esc(first.detail):""}</span>`
               +(list[1]?`<br><span class="muted">Depois: ${esc(list[1].name)} (${routeFmtKm(list[1].km)})</span>`:"")
+            :poiCategoryStatus[cat]==="buscando"?`<span class="muted">⏳ Buscando esta categoria no OpenStreetMap…</span>`
+            :poiCategoryStatus[cat]==="falhou"?`<span class="muted">⚠️ Esta categoria não respondeu agora (Overpass ocupado) — as outras seguem carregadas. Toque em Atualizar pontos da rota.</span>`
             :`<span class="muted">Nenhum mapeado no OpenStreetMap neste corredor — não significa que não exista.</span>`;
           return `<div class="kpi-card" data-route-cat="${cat}"><div class="muted">${label} (${list.length} no corredor)</div><div style="font-size:.98rem;line-height:1.45;margin-top:6px">${body}</div></div>`;
         }).join("");
@@ -2961,99 +2973,104 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       async function fetchPois() {
         if(!state.poiLayers)state.poiLayers={};
         ["posto","descanso","oficinas","policia","hospital","pedagio","altura","prf","relatos"].forEach(k=>{if(state.poiLayers[k]===undefined)state.poiLayers[k]=true});
-        const active = Object.keys(POI_CATEGORIES).filter((k) => state.poiLayers[k]);
-        if (!active.length) { poiCache = []; renderPoiMarkers(); renderRouteIntel(); return; }
+        const ORDER=["posto","hospital","policia","descanso","oficinas","pedagio","altura"];
+        const active=ORDER.filter(k=>state.poiLayers[k]);
+        if (!active.length) { poiCache = []; poiCategoryStatus={}; window.__ptPoiCategoryStatus=poiCategoryStatus; renderPoiMarkers(); renderRouteIntel(); return; }
         if(typeof ensureRouteSyncInitial==="function")ensureRouteSyncInitial();
         const{A,B,totalKm}=routeSamples(2);
         const routeKey=[A[0].toFixed(3),A[1].toFixed(3),B[0].toFixed(3),B[1].toFixed(3)].join(",");
-        const cacheKey=routeKey+"|"+active.join(",")+"|v3";
-        const cached=poiCacheRead();
-        if(cached&&cached.key===cacheKey&&cached.complete!==false&&Date.now()-cached.at<POI_CACHE_TTL&&Array.isArray(cached.pois)&&cached.pois.length){
-          poiCache=cached.pois;routeIntelStatus="cache";renderPoiMarkers();renderRouteIntel();
-          poiStatus("OpenStreetMap (cache da rota, "+Math.max(1,Math.round((Date.now()-cached.at)/60000))+" min) • © OpenStreetMap contributors");
-          return;
-        }
-        // Consulta LEVE e progressiva (residual 25/12: a antiga tinha
-        // 9 amostras x 7 categorias x node+way, raio ate 90 km, e o
-        // Overpass nao respondia no real). Agora: amostras a cada
-        // ~220 km (3 a 9), raio 25 km, nwr (1 clausula), limite por
-        // categoria, lote prioritario primeiro (posto/hospital/policia)
-        // renderizando na hora; depois descanso/oficina/pedagio/altura.
-        // Validado via curl 25/12: lote 1 = 200 pontos em ~1,3 s.
+        const cacheKey=routeKey+"|"+active.join(",")+"|v4-cat";
         if(poiFetchActiveKey===cacheKey)return;
+        // Categorias INDEPENDENTES (25/12: no real so postos carregaram
+        // quando iam em lote). Cada categoria: consulta menor propria,
+        // mirrors/retry proprios, cache proprio, render progressivo ao
+        // terminar — falha de uma NAO bloqueia nem apaga as outras.
+        // Validado via curl Salvador->SP (8 amostras, raio 25 km):
+        // posto 80, descanso 60, oficinas 60, policia 40, hospital 80,
+        // pedagio 40, altura 80 — todas respondem sozinhas.
         poiFetchActiveKey=cacheKey;
+        const seq=++poiFetchSeq;
         const nSamples=Math.max(3,Math.min(9,Math.ceil(totalKm/220)+1));
         const{samples}=routeSamples(nSamples);
         const radius=25000;
         const LIMITS={posto:80,policia:40,hospital:80,descanso:60,oficinas:60,pedagio:40,altura:80};
-        const buildQuery=(cats)=>"[out:json][timeout:20];"+cats.map(k=>{
-          const f=(POI_CATEGORIES[k].filters||[POI_CATEGORIES[k].filter])[0];
-          return "("+samples.map(([la,lo])=>`nwr${f}(around:${radius},${la.toFixed(5)},${lo.toFixed(5)});`).join("")+");out center qt "+(LIMITS[k]||60)+";";
-        }).join("");
-        const priority=["posto","hospital","policia"].filter(k=>active.includes(k));
-        const secondary=active.filter(k=>!priority.includes(k));
-        const batches=[priority,secondary].filter(b=>b.length);
-        const parseElements=(elements)=>(elements||[]).map((e)=>{
-          const cat=poiClassify(e.tags);
+        const buildQuery=(cat)=>{
+          const filters=POI_CATEGORIES[cat].filters||[POI_CATEGORIES[cat].filter];
+          const clauses=filters.flatMap(f=>samples.map(([la,lo])=>`nwr${f}(around:${radius},${la.toFixed(5)},${lo.toFixed(5)});`)).join("");
+          return `[out:json][timeout:20];(${clauses});out center qt ${LIMITS[cat]||60};`;
+        };
+        const parseElements=(elements,cat)=>(elements||[]).map((e)=>{
           const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon;
-          if(!cat||typeof lat!=="number"||typeof lon!=="number")return null;
+          if(typeof lat!=="number"||typeof lon!=="number")return null;
           const t=e.tags||{};
-          return{cat,lat,lon,phone:t.phone||t["contact:phone"]||"",maxheight:parseMaxHeight(t.maxheight),
+          const maxheight=parseMaxHeight(t.maxheight);
+          if(cat==="altura"&&maxheight==null)return null;
+          // Categoria e a CONSULTADA, nao reclassificada: posto com
+          // maxheight continua posto (antes sumia p/ "altura").
+          return{cat,lat,lon,phone:t.phone||t["contact:phone"]||"",maxheight,
             structure:t.tunnel==="yes"?"túnel":t.bridge?"ponte/viaduto":t.barrier==="height_restrictor"?"limitador de altura":"",
             name:t.name||t.operator||t.brand||(cat==="altura"?"Restrição de altura (OSM)":POI_CATEGORIES[cat].label),
             detail:[t.operator,t.brand,t["addr:street"],t.phone||t["contact:phone"],t.opening_hours?"Horário OSM: "+t.opening_hours:"",t["fuel:diesel"]==="yes"?"diesel (OSM)":"",(t.emergency==="yes"||/pronto|emerg|upa|socorro/i.test(t.name||""))?"EMERGÊNCIA (OSM)":""].filter(Boolean).join(" • ")};
         }).filter(Boolean);
-        const seq=++poiFetchSeq;
-        routeIntelStatus="buscando";renderRouteIntel();
-        poiStatus("Buscando pontos reais da rota (OpenStreetMap)…");
-        let collected=[],okBatches=0;
-        for(let bi=0;bi<batches.length;bi++){
-          const q=buildQuery(batches[bi]);
-          let batchOk=false;
-          for(let mi=0;mi<POI_ENDPOINTS.length&&!batchOk;mi++){
+        const byCat={};const failed=[];
+        poiCategoryStatus={};window.__ptPoiCategoryStatus=poiCategoryStatus;
+        const publish=(status)=>{
+          poiCache=active.flatMap(k=>byCat[k]||[]);
+          routeIntelStatus=status;
+          renderPoiMarkers();renderRouteIntel();
+          const done=active.filter(k=>poiCategoryStatus[k]==="ok"||poiCategoryStatus[k]==="cache"||poiCategoryStatus[k]==="cache-antigo");
+          const counts=done.map(k=>`${POI_CATEGORIES[k].sigla} ${(byCat[k]||[]).length}`).join(" • ");
+          const pending=active.filter(k=>poiCategoryStatus[k]==="buscando");
+          poiStatus(pending.length
+            ?`OpenStreetMap • ${counts||"buscando…"} — buscando ${pending.map(k=>POI_CATEGORIES[k].label).join(", ")}…`
+            :failed.length
+              ?`⚠️ OpenStreetMap parcial • ${counts} — sem resposta agora: ${failed.map(k=>POI_CATEGORIES[k].label).join(", ")} (Overpass ocupado). Toque em Atualizar pontos da rota. © OpenStreetMap contributors`
+              :`OpenStreetMap • ${poiCache.length} pontos reais no corredor (${counts}) • © OpenStreetMap contributors`);
+        };
+        // 1) Cache fresco por categoria entra na hora (progressivo).
+        const toFetch=[];
+        active.forEach(k=>{
+          const c=poiCatCacheRead(routeKey,k);
+          if(c&&Date.now()-c.at<POI_CACHE_TTL){byCat[k]=c.pois;poiCategoryStatus[k]="cache"}
+          else{poiCategoryStatus[k]="buscando";toFetch.push(k)}
+        });
+        publish(toFetch.length?"parcial":"cache");
+        if(!toFetch.length){if(poiFetchActiveKey===cacheKey)poiFetchActiveKey=null;return}
+        // 2) Cada categoria sozinha, mirrors em rotacao p/ nao martelar
+        // o mesmo servidor; retry com backoff em 429/erro.
+        for(let ci=0;ci<toFetch.length;ci++){
+          const cat=toFetch[ci];const q=buildQuery(cat);let ok=false;
+          for(let mi=0;mi<POI_ENDPOINTS.length&&!ok;mi++){
             if(seq!==poiFetchSeq)return;
-            const endpoint=POI_ENDPOINTS[mi];
+            const endpoint=POI_ENDPOINTS[(ci+mi)%POI_ENDPOINTS.length];
             try{
-              if(mi>0||bi>0)poiStatus(`Buscando pontos da rota — lote ${bi+1}/${batches.length}, servidor ${mi+1}/${POI_ENDPOINTS.length}…`);
-              window.__ptPoiAttempts.push({endpoint,batch:bi+1,cats:batches[bi].join(","),samples:nSamples,radius,at:Date.now()});
+              window.__ptPoiAttempts.push({endpoint,cat,samples:nSamples,radius,at:Date.now()});
               const ctrl=new AbortController();
               const timer=setTimeout(()=>ctrl.abort(),22000);
               let resp;
               try{
                 resp=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q),signal:ctrl.signal});
               }finally{clearTimeout(timer)}
-              if(!resp.ok){await new Promise(r=>setTimeout(r,resp.status===429?1000:400));continue}
+              if(!resp.ok){await new Promise(r=>setTimeout(r,resp.status===429?1200:400));continue}
               const data=await resp.json();
               if(seq!==poiFetchSeq)return;
-              collected=collected.concat(parseElements(data.elements));
-              collected=[...new Map(collected.map(x=>[`${x.cat}|${x.name}|${x.lat.toFixed(4)}|${x.lon.toFixed(4)}`,x])).values()];
-              batchOk=true;okBatches++;
-              poiCache=collected;
-              poiCacheWrite(cacheKey,poiCache,bi===batches.length-1);
-              routeIntelStatus=bi===batches.length-1?"ok":"parcial";
-              renderPoiMarkers();renderRouteIntel();
-              poiStatus(bi<batches.length-1
-                ?`OpenStreetMap • ${poiCache.length} pontos (posto/hospital/polícia) — buscando apoio/oficina/pedágio/altura…`
-                :`OpenStreetMap • ${poiCache.length} pontos reais no corredor da rota • © OpenStreetMap contributors`);
+              let pois=parseElements(data.elements,cat);
+              pois=[...new Map(pois.map(x=>[`${x.name}|${x.lat.toFixed(4)}|${x.lon.toFixed(4)}`,x])).values()];
+              byCat[cat]=pois;poiCategoryStatus[cat]="ok";ok=true;
+              poiCatCacheWrite(routeKey,cat,pois);
             }catch{await new Promise(r=>setTimeout(r,400))}
           }
+          if(seq!==poiFetchSeq)return;
+          if(!ok){
+            const stale=poiCatCacheRead(routeKey,cat);
+            if(stale&&stale.pois.length){byCat[cat]=stale.pois;poiCategoryStatus[cat]="cache-antigo"}
+            else{byCat[cat]=[];poiCategoryStatus[cat]="falhou";failed.push(cat)}
+          }
+          publish(ci<toFetch.length-1?"parcial":(failed.length?(poiCache.length||active.some(k=>(byCat[k]||[]).length)?"parcial":"indisponivel"):"ok"));
         }
         if(poiFetchActiveKey===cacheKey)poiFetchActiveKey=null;
-        if(seq!==poiFetchSeq)return;
-        if(okBatches===batches.length)return;
-        if(okBatches>0){
-          routeIntelStatus="parcial";renderPoiMarkers();renderRouteIntel();
-          poiStatus(`⚠️ OpenStreetMap parcial: ${poiCache.length} pontos carregados; parte das categorias não respondeu agora (Overpass ocupado). Tente Atualizar pontos da rota. © OpenStreetMap contributors`);
-          return;
-        }
-        const stale=poiCacheRead();
-        if(stale&&stale.key===cacheKey&&Array.isArray(stale.pois)&&stale.pois.length){
-          poiCache=stale.pois;routeIntelStatus="cache-antigo";renderPoiMarkers();renderRouteIntel();
-          poiStatus("⚠️ Pontos temporariamente indisponíveis (Overpass ocupado/sem internet) — mostrando cache desta rota de "+new Date(stale.at).toLocaleString("pt-BR")+". © OpenStreetMap contributors");
-        }else{
-          poiCache=[];routeIntelStatus="indisponivel";renderPoiMarkers();renderRouteIntel();
-          poiStatus("⚠️ Pontos temporariamente indisponíveis (Overpass ocupado/sem internet) após tentar todos os servidores. O mapa segue funcionando; toque em Atualizar pontos da rota. © OpenStreetMap contributors");
-        }
+        // Cache agregado legado (compatibilidade/diagnostico).
+        poiCacheWrite(cacheKey,poiCache,failed.length===0);
       }
 
       function buildRasterStyle(layerKey) {
