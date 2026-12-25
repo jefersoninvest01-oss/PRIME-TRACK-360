@@ -6,7 +6,7 @@
 
 **Planos (preço na página):** Essencial **R$ 297**, Profissional **R$ 597**, Enterprise **R$ 1.197** — pagamento único de 30 dias via Mercado Pago, sem recorrência automática.
 
-> **Status em 25/12/2026:** republicação autorizada pelo fundador após correções da auditoria. **30 dias grátis** do plano Profissional para conta nova, sem cartão, com feedback dentro do sistema. Prova real pendente: GPS/carga no celular e primeiro pagamento.
+> **Status em 25/12/2026:** site no ar após correções da auditoria, com **30 dias grátis** do plano Profissional para conta nova, sem cartão, e feedback dentro do sistema. **GPS real provado no celular do fundador:** botão grande vermelho→verde, cerca ligada junto e torre recebendo a posição às 17:16. **Checkout simulado sem pagar:** Essencial R$ 297 para Soluções Digitais Dev1 no Mercado Pago. Pendente: virada de plano no primeiro pagamento real aprovado.
 
 **🔗 Site principal:** https://prime-track-360.vercel.app
 **🪞 Espelho (GitHub Pages):** https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
@@ -29,7 +29,7 @@ Grandes plataformas cobram por contrato, exigem hardware ou focam no embarcador/
 
 | # | Módulo | O que faz |
 |---|--------|-----------|
-| 1 | Torre de Controle 3D | Mapa com camadas (satélite/ruas/escuro/relevo), pontos reais OpenStreetMap com cache e atribuição © OpenStreetMap contributors, GPS real recebido na central |
+| 1 | Torre de Controle 3D | Mapa com camadas (satélite/ruas/escuro/relevo), pontos reais OpenStreetMap da base local `pois-brasil.json` (Brasil inteiro, mesmo domínio, sem Overpass ao vivo) e atribuição © OpenStreetMap contributors, GPS real recebido na central |
 | 2 | Radar de carga de retorno | Rede real de cargas: empresa publica, motorista aceita/recusa, selo de disponibilidade confirmada, WhatsApp do anunciante |
 | 3 | Estoque WMS | Estoque/armazém da operação |
 | 4 | Simulador fiscal CBS/IBS | Estimativa da Reforma Tributária, com aviso de planejamento |
@@ -57,8 +57,9 @@ Grandes plataformas cobram por contrato, exigem hardware ou focam no embarcador/
 - Frota ▲ do mapa e bloqueio são **simulados** (demonstração); GPS real é o pino verde 📍 do celular, com a tela aberta — **não substitui rastreador homologado**.
 - Cálculos fiscais/ANTT/jornada/DRE são **estimativas de planejamento**, não base fiscal/jurídica; valide com contador, calculadora oficial ANTT e RH/jurídico.
 - Checklist **não emite** CT-e/MDF-e/CIOT.
-- Pontos do mapa são dados da comunidade OpenStreetMap via Overpass (com cache de 15 min); podem estar incompletos.
-- Correções de 25/12/2026 foram provadas localmente com mocks (mapa 35/35, cargas 23/23, teste 30 dias 17/17, PWA 14/14). Falta a prova no celular real e no primeiro pagamento.
+- Pontos do mapa são dados da comunidade OpenStreetMap em base local `pois-brasil.json` (75.958 pontos, baixada uma vez do Overpass em 25/12/2026; atualizar com `tools/build-pois-brasil.py`); podem estar incompletos/desatualizados. O app não chama Overpass ao vivo — só 1 consulta de contingência se a base local falhar.
+- Correções de 25/12/2026 foram provadas localmente com mocks (mapa 35/35, cargas 23/23, teste 30 dias 17/17, PWA 14/14), no ar (mapa limpo/pontos, empresa×motorista, convite/código do motorista, cards da rota) e no celular real do fundador (GPS ativo recebido na torre). Falta a prova da virada de plano no primeiro pagamento real aprovado.
+- Tutorial detalhado clique a clique com voz genérica (versão devagar, 15min36) e roteiro passo a passo ficam em `tutorial-video/` no workspace do projeto; abertura com a voz real do fundador na versão preview. Clone de voz não foi concluído (download dos pesos bloqueado) e não é prometido.
 
 ## Tecnologia e segurança
 
