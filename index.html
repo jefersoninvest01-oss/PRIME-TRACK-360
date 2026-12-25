@@ -1682,6 +1682,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         try{
           ptSyncStatus("⏳ Buscando dados da sua empresa no Appwrite…");
           const remote=await window.PT_APPWRITE.loadSnapshot();
+          if(window.ptApplyServerIdentity)ptApplyServerIdentity(remote,remote.fleet);
           const owner=localStorage.getItem("pt360_cache_owner");
           if(owner&&owner!==remote.company_id&&!(remote.fleet?.length||remote.trips?.length)){
             // Conta nova neste navegador, sem dados remotos: começa limpa,
@@ -1757,9 +1758,26 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       // Empresa (torre): ve todos os motoristas, cargas, GPS e a rota
       // REAL de cada veiculo (selecionado ou todos). Motorista: so a
       // rota/GPS/checklist/jornada DELE, sem ver os outros.
-      // Limite honesto: esta e a visao/permissao no cliente; na conta
-      // real o papel tem de vir do cadastro da empresa no Appwrite e
-      // ser imposto no servidor (pendente) — nao e trava de seguranca.
+      // Conta logada: papel vem do cadastro no Appwrite (Team da
+      // empresa, papel operator/driver da membership — servidor) e
+      // fica TRAVADO aqui; o alternador so existe na demonstracao.
+      // A trava de dados e a permissao de cada documento no Appwrite
+      // (operador da empresa x motorista dono), nao esta tela.
+      let ptLockedRole=null;
+      window.ptLockedRole=()=>ptLockedRole;
+      window.ptApplyServerIdentity=(idn,fleet)=>{
+        if(!idn||!idn.role)return;
+        ptLockedRole=idn.role==="driver"?"motorista":"empresa";
+        state.userRole=ptLockedRole;
+        if(ptLockedRole==="motorista"){
+          const mine=(fleet||state.fleet||[])[0];
+          if(mine){state.driverVehicleId=mine.id;state.selectedVehicleId=mine.id;
+            if(typeof syncSharedTripToVehicle==="function")syncSharedTripToVehicle(mine);}
+          if(!ptRoleCanAccess(state.activeModule))state.activeModule=13;
+        }
+        renderNav();renderView();
+        if(window.pt360RefreshAssistant)pt360RefreshAssistant();
+      };
       const PT_ROLE_MODULES={empresa:[1,2,3,4,5,6,7,8,9,10,11,12,13,14],motorista:[13,12,9]};
       function ptRole(){return state.userRole==="motorista"?"motorista":"empresa"}
       function ptIsDriver(){return ptRole()==="motorista"}
@@ -1769,6 +1787,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       function ptVisibleFleet(){return ptIsDriver()?[ptDriverVehicle()].filter(Boolean):state.fleet}
       function ptRoleCanAccess(id){return PT_ROLE_MODULES[ptRole()].includes(id)}
       function setRole(role,vehicleId){
+        if(ptLockedRole){
+          const want=role==="motorista"?"motorista":"empresa";
+          if(want!==ptLockedRole){toast("Seu papel ("+(ptLockedRole==="motorista"?"motorista":"empresa")+") vem do cadastro da empresa e nao pode ser trocado aqui.");return}
+          if(ptLockedRole==="motorista"&&vehicleId&&vehicleId!==state.driverVehicleId){
+            toast("Motorista ve so o veiculo definido pela empresa.");return}
+        }
         state.userRole=role==="motorista"?"motorista":"empresa";
         if(vehicleId&&state.fleet.some(v=>v.id===vehicleId))state.driverVehicleId=vehicleId;
         if(ptIsDriver()){
@@ -2176,9 +2200,18 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           { name: "Planos & Confiança", ids: [14] },
         ];
 
-        const roleBox=`
+        const locked=window.ptLockedRole?ptLockedRole():null;
+        const roleBox=locked?`
           <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:12px;background:rgba(20,34,59,.55)">
-            <div style="font-size:.72rem;font-weight:900;letter-spacing:.06em;color:var(--muted)">VISÃO / PAPEL</div>
+            <div style="font-size:.72rem;font-weight:900;letter-spacing:.06em;color:var(--muted)">PAPEL DA CONTA (CADASTRO)</div>
+            <div style="margin-top:8px;font-weight:800">${locked==="motorista"?"🚛 Motorista":"🏢 Empresa"}</div>
+            <div style="font-size:.74rem;color:var(--muted);margin-top:6px">${locked==="motorista"
+              ?"Você vê só a sua rota, seu GPS, checklist e jornada. Papel definido pela empresa no cadastro."
+              :"Torre: todos os motoristas, cargas, GPS e rotas reais da sua empresa."}</div>
+          </div>`
+        :`
+          <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:12px;background:rgba(20,34,59,.55)">
+            <div style="font-size:.72rem;font-weight:900;letter-spacing:.06em;color:var(--muted)">VISÃO / PAPEL (DEMONSTRAÇÃO)</div>
             <div class="row" style="margin:8px 0 0;gap:6px">
               <button type="button" class="secondary ${!ptIsDriver()?"active-tool":""}" data-role-btn="empresa" aria-pressed="${!ptIsDriver()}" onclick="setRole('empresa')">🏢 Empresa</button>
               <button type="button" class="secondary ${ptIsDriver()?"active-tool":""}" data-role-btn="motorista" aria-pressed="${ptIsDriver()}" onclick="setRole('motorista')">🚛 Motorista</button>
@@ -7404,6 +7437,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           client: null,
           account: null,
           databases: null,
+          teams: null,
+          _idnCache: null,
 
           configure({ endpoint, projectId, databaseId, collections }) {
             const cfg = {
@@ -7434,22 +7469,89 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             this.client = client;
             this.account = new Appwrite.Account(client);
             this.databases = new Appwrite.Databases(client);
+            this.teams = new Appwrite.Teams(client);
             return { ok: true, cfg };
           },
 
-          identityOf(user) {
+          // Papel/empresa vem da MEMBERSHIP do Team no Appwrite
+          // (servidor): o usuario nao consegue se dar papel nem entrar
+          // numa empresa editando o navegador. prefs sao editaveis pelo
+          // proprio usuario — servem SO para escolher entre empresas das
+          // quais ele ja e membro, nunca como prova de papel/empresa.
+          identityOf(user, memberships) {
+            const list = (memberships || []).filter((m) => m && m.teamId);
+            if (!list.length) {
+              return { user, company_id: user.$id, tenant_id: user.$id,
+                role: "operator", team: false, roles: ["owner"] };
+            }
             const prefs = user?.prefs || {};
-            const company_id = String(prefs.company_id || prefs.tenant_id || user.$id);
-            const rawRole = String(prefs.role || "operator").toLowerCase();
-            const role = rawRole.includes("driver") || rawRole.includes("motorista") ? "driver" : "operator";
-            return { user, company_id, tenant_id: company_id, role };
+            const wanted = String(prefs.company_id || prefs.tenant_id || "");
+            const picked = list.find((m) => m.teamId === wanted)
+              || list.find((m) => (m.roles || []).some((r) => ["operator","admin","owner"].includes(String(r).toLowerCase())))
+              || list[0];
+            const roles = (picked.roles || []).map((r) => String(r).toLowerCase());
+            const role = roles.some((r) => ["operator","admin","owner"].includes(r))
+              ? "operator" : "driver";
+            return { user, company_id: picked.teamId, tenant_id: picked.teamId,
+              role, team: true, roles, memberships: list };
           },
 
-          async identity() {
+          async membershipsOf(user) {
+            if (!this.teams) return [];
+            let teamsRes;
+            try { teamsRes = await this.teams.list(); }
+            catch { return []; }
+            const out = [];
+            for (const team of teamsRes.teams || []) {
+              try {
+                const ms = await this.teams.listMemberships(team.$id);
+                const mine = (ms.memberships || []).find(
+                  (m) => m.userId === user.$id && m.confirm !== false);
+                if (mine) out.push({ teamId: team.$id, teamName: team.name,
+                  roles: mine.roles || [], membershipId: mine.$id });
+              } catch { /* sem leitura da membership = sem acesso a esse Team */ }
+            }
+            return out;
+          },
+
+          async identity(force) {
             const init = await this.init();
             if (!init.ok) throw new Error("Appwrite não configurado");
             const user = await this.account.get();
-            return { ...this.identityOf(user), cfg: init.cfg };
+            const now = Date.now();
+            if (!force && this._idnCache && this._idnCache.userId === user.$id
+                && now - this._idnCache.at < 60000) {
+              return { ...this._idnCache.idn, user, cfg: init.cfg };
+            }
+            const memberships = await this.membershipsOf(user);
+            const idn = this.identityOf(user, memberships);
+            this._idnCache = { userId: user.$id, at: now, idn };
+            return { ...idn, cfg: init.cfg };
+          },
+
+          // Empresa cadastra: cria o Team (criador = owner/operator) e
+          // convida motorista com papel driver. Convite aceito vira
+          // membership no servidor — e dai que o papel passa a valer.
+          async createCompany(name) {
+            const init = await this.init();
+            if (!init.ok) throw new Error("Appwrite não configurado");
+            const Appwrite = window.Appwrite;
+            const team = await this.teams.create(
+              Appwrite.ID.unique(), String(name || "Minha transportadora"), ["operator"]);
+            this._idnCache = null;
+            return { ok: true, company_id: team.$id, team };
+          },
+
+          async inviteDriver(email, name) {
+            const idn = await this.identity(true);
+            if (!idn.team || idn.role !== "operator") {
+              throw new Error("Só o operador de uma empresa (Team) convida motorista.");
+            }
+            const url = location.origin + location.pathname + "?driver=1";
+            const membership = await this.teams.createMembership(
+              idn.company_id, String(email).trim(), ["driver"], url,
+              name || undefined);
+            return { ok: true, company_id: idn.company_id, membership };
           },
 
           docIdFor(company_id, entity_id) {
@@ -7463,18 +7565,44 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             return ("pt" + h1.toString(16) + h2.toString(16) + "-" + clean).slice(0, 36);
           },
 
-          entityPerms(user, company_id) {
+          ownPerms(user) {
             const Appwrite = window.Appwrite;
-            const perms = [
+            return [
               Appwrite.Permission.read(Appwrite.Role.user(user.$id)),
               Appwrite.Permission.update(Appwrite.Role.user(user.$id)),
               Appwrite.Permission.delete(Appwrite.Role.user(user.$id)),
             ];
-            // Empresa como Team Appwrite: operadores da empresa leem/atualizam.
-            if (user.prefs?.company_id || user.prefs?.tenant_id) {
-              perms.push(Appwrite.Permission.read(Appwrite.Role.team(String(company_id))));
-              perms.push(Appwrite.Permission.update(Appwrite.Role.team(String(company_id))));
+          },
+
+          // Trava no servidor (permissao de cada documento):
+          // - frota/viagens: le/escreve SO operador da empresa
+          //   (Role.team(empresa,"operator")); o motorista atribuido
+          //   (driver_user_id no payload, gravado pelo operador) so LE
+          //   o veiculo/viagem dele. Outro motorista nao le nada.
+          // - checklist do motorista: ele le/escreve o dele; operador
+          //   da empresa le. Motorista nao le checklist alheio.
+          // - sem Team (empresa de uma pessoa): so o dono.
+          entityPerms(idn, collectionKey, entity) {
+            const Appwrite = window.Appwrite;
+            const P = Appwrite.Permission, R = Appwrite.Role;
+            if (!idn.team) return this.ownPerms(idn.user);
+            const operator = R.team(String(idn.company_id), "operator");
+            if (collectionKey === "checklists" && idn.role === "driver") {
+              return [...this.ownPerms(idn.user), P.read(operator)];
             }
+            const perms = [P.read(operator), P.update(operator), P.delete(operator)];
+            const driverUserId = entity && (entity.driver_user_id || entity.driverUserId);
+            if (driverUserId && String(driverUserId) !== idn.user.$id) {
+              perms.push(P.read(R.user(String(driverUserId))));
+            }
+            return perms;
+          },
+
+          auditPerms(idn) {
+            const Appwrite = window.Appwrite;
+            const perms = this.ownPerms(idn.user);
+            if (idn.team) perms.push(Appwrite.Permission.read(
+              Appwrite.Role.team(String(idn.company_id), "operator")));
             return perms;
           },
 
@@ -7493,19 +7621,15 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               updated_at: updatedAt,
               queued_at: updatedAt,
             };
-            const perms = this.entityPerms(idn.user, idn.company_id);
+            const perms = this.entityPerms(idn, collectionKey, entity);
             try {
               return await this.databases.updateDocument(idn.cfg.databaseId, colId, docId, data, perms);
             } catch (err) {
               if (err?.code !== 404 && !/not found/i.test(String(err?.message || ""))) throw err;
-              try {
-                return await this.databases.createDocument(idn.cfg.databaseId, colId, docId, data, perms);
-              } catch (err2) {
-                if (perms.length > 3) {
-                  return this.databases.createDocument(idn.cfg.databaseId, colId, docId, data, perms.slice(0, 3));
-                }
-                throw err2;
-              }
+              // Sem fallback silencioso: se a permissao do Team for
+              // recusada, o erro aparece — nao grava documento que a
+              // empresa nao consegue ler fingindo que sincronizou.
+              return await this.databases.createDocument(idn.cfg.databaseId, colId, docId, data, perms);
             }
           },
 
@@ -7525,7 +7649,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               await this.upsertEntity(key, entity, idn, updatedAt);
               counts[key]++;
             }
-            return { ok: true, company_id: idn.company_id, role: idn.role, counts };
+            return { ok: true, company_id: idn.company_id, role: idn.role, team: idn.team, counts };
           },
 
           async listEntities(collectionKey, idn) {
@@ -7547,7 +7671,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             return (res.documents || []).filter((d) => {
               const docCompany = d.company_id || d.tenant_id;
               if (docCompany !== idn.company_id) return false;
-              if (idn.role === "driver" && collectionKey !== "fleet") return d.user_id === idn.user.$id;
+              // Checklist: so o dele. Frota/viagens: servidor ja so
+              // entrega documento com leitura dele; loadSnapshot reforca
+              // pela atribuicao (driver_user_id/veiculo).
+              if (idn.role === "driver" && collectionKey === "checklists") return d.user_id === idn.user.$id;
               return true;
             });
           },
@@ -7566,14 +7693,18 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             const all = [...fleetDocs, ...tripDocs, ...checkDocs];
             const updatedAt = all.map((d) => d.updated_at || d.$updatedAt || "").sort().pop() || null;
             let fleet = parse(fleetDocs);
+            let trips = parse(tripDocs);
             if (idn.role === "driver") {
               const email = String(idn.user.email || "").toLowerCase();
-              fleet = fleet.filter((v) => String(v.driver_email || "").toLowerCase() === email || v.user_id === idn.user.$id);
-              if (!fleet.length) fleet = parse(fleetDocs).slice(0, 0);
+              fleet = fleet.filter((v) => v.driver_user_id === idn.user.$id
+                || String(v.driver_email || "").toLowerCase() === email);
+              const myIds = new Set(fleet.flatMap((v) => [v.id, v.plate].filter(Boolean).map(String)));
+              trips = trips.filter((t) => t.driver_user_id === idn.user.$id
+                || myIds.has(String(t.vehicleId || t.vehicle_id || "")));
             }
             return {
-              ok: true, company_id: idn.company_id, role: idn.role, updatedAt,
-              fleet, trips: parse(tripDocs), checklists: parse(checkDocs),
+              ok: true, company_id: idn.company_id, role: idn.role, team: idn.team,
+              updatedAt, fleet, trips, checklists: parse(checkDocs),
             };
           },
 
@@ -7598,6 +7729,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           },
           async publishLoad(load) {
             const idn = await this.identity();
+            if (idn.role === "driver") throw new Error("Motorista aceita carga; quem publica e a empresa.");
             const Appwrite = window.Appwrite;
             const colId = idn.cfg.collections?.loads || "loads";
             return this.databases.createDocument(
@@ -7632,7 +7764,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             const idn = await this.identity();
             const Appwrite = window.Appwrite;
             const colId = idn.cfg.collections?.audit_log;
-            const perms = this.entityPerms(idn.user, idn.company_id).slice(0, 3);
+            const perms = this.ownPerms(idn.user);
             if (load.ownerUserId && load.ownerUserId !== idn.user.$id) {
               perms.push(Appwrite.Permission.read(Appwrite.Role.user(load.ownerUserId)));
             }
@@ -7668,6 +7800,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             // Apagar o navegador nao renova: se o documento existe,
             // vale a data original gravada no Appwrite.
             const idn = await this.identity();
+            if (idn.role === "driver") return { created: false, company_id: idn.company_id, trial: null, reason: "driver" };
             const colId = idn.cfg.collections?.audit_log;
             const docId = this.docIdFor(idn.company_id, "trial_start");
             try {
@@ -7688,7 +7821,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             };
             try {
               await this.databases.createDocument(idn.cfg.databaseId, colId, docId, data,
-                this.entityPerms(idn.user, idn.company_id));
+                this.auditPerms(idn));
             } catch (err) {
               // Corrida: outro aparelho criou primeiro. Le o original.
               const existing = await this.databases.getDocument(idn.cfg.databaseId, colId, docId);
@@ -7711,7 +7844,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               payload: JSON.stringify({ type: "feedback", ...feedback,
                 email: idn.user.email || null }).slice(0, 4000),
               queued_at: feedback.at || new Date().toISOString(),
-            }, this.entityPerms(idn.user, idn.company_id).slice(0, 3));
+            }, this.auditPerms(idn));
           },
 
           async recordConsent(consent) {
@@ -7725,7 +7858,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               entity: "gps_consent",
               payload: JSON.stringify({ type: "gps_consent", ...consent }).slice(0, 4000),
               queued_at: consent.at || new Date().toISOString(),
-            }, this.entityPerms(idn.user, idn.company_id).slice(0, 3));
+            }, this.auditPerms(idn));
           },
 
           async recordRouteReport(report) {
@@ -7739,11 +7872,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               entity: "route_report",
               payload: JSON.stringify({ type: "route_report", ...report }).slice(0, 4000),
               queued_at: report.at || new Date().toISOString(),
-            }, this.entityPerms(idn.user, idn.company_id).slice(0, 3));
+            }, this.auditPerms(idn));
           },
 
           async moderateRouteReport(docId, action, report) {
             const idn = await this.identity();
+            if (idn.role === "driver") throw new Error("Moderacao e da empresa.");
             const colId = idn.cfg.collections?.audit_log;
             if (action === "remover") return this.databases.deleteDocument(idn.cfg.databaseId, colId, docId);
             return this.databases.updateDocument(idn.cfg.databaseId, colId, docId, {
@@ -7785,9 +7919,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               password,
             );
             const user = await this.account.get();
-            const idn = this.identityOf(user);
+            this._idnCache = null;
+            const idn = await this.identity(true);
             window.PT_AUTH?.setSession({ tenant_id: idn.company_id, user: user.email, role: idn.role });
-            return { ok: true, user, session, company_id: idn.company_id, role: idn.role };
+            return { ok: true, user, session, company_id: idn.company_id, role: idn.role, team: idn.team };
           },
 
           async testConnection() {
@@ -7816,16 +7951,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               name || undefined,
             );
             const res = await this.login(email, password);
-            // Empresa nova = o próprio usuário até entrar num Team:
-            // company_id/role gravados nas prefs para isolamento (item 3).
-            try {
-              if (!res.user.prefs?.company_id && !res.user.prefs?.tenant_id) {
-                await this.account.updatePrefs({ company_id: created.$id, role: "operator", company_name: name || "" });
-                res.user = await this.account.get();
-                const idn = this.identityOf(res.user);
-                res.company_id = idn.company_id; res.role = idn.role;
-              }
-            } catch { /* prefs são reforço; isolamento usa user.$id como fallback */ }
+            // Conta nova sem Team = empresa de uma pessoa. Papel/empresa
+            // NAO vai para prefs: prefs o usuario edita. Empresa com
+            // motoristas = createCompany + inviteDriver (membership).
+            try { await this.account.updatePrefs({ company_name: name || "" }); } catch {}
             return res;
           },
 
@@ -7852,7 +7981,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             if (!init.ok) throw new Error("Appwrite não configurado");
             const user = await this.account.get(); // 401 se não logado
             const Appwrite = window.Appwrite;
-            const tenantId = this.identityOf(user).company_id;
+            const idn = await this.identity();
+            const tenantId = idn.company_id;
             const vehicleId = String(meta.vehicle_id || meta.plate || user.$id).slice(0, 64);
             const recordedAt = new Date(fix.at || Date.now()).toISOString();
             const data = {
@@ -7874,31 +8004,18 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
                 fence_m: fix.fenceM ?? null,
               }).slice(0, 4000),
             };
-            const perms = [
-              Appwrite.Permission.read(Appwrite.Role.user(user.$id)),
-              Appwrite.Permission.update(Appwrite.Role.user(user.$id)),
-              Appwrite.Permission.delete(Appwrite.Role.user(user.$id)),
-            ];
-            // Operador da mesma empresa lê se tenant_id for um Team Appwrite.
-            if (user.prefs?.tenant_id || user.prefs?.company_id) {
-              perms.push(Appwrite.Permission.read(Appwrite.Role.team(String(tenantId))));
+            // GPS: motorista le o dele; operador da empresa le todos
+            // os da empresa. Outro motorista NAO le (sem Role.team geral).
+            const perms = this.ownPerms(user);
+            if (idn.team) {
+              perms.push(Appwrite.Permission.read(
+                Appwrite.Role.team(String(tenantId), "operator")));
             }
             const colId = init.cfg.collections?.gps_readings || init.cfg.collections?.gps;
-            try {
-              const doc = await this.databases.createDocument(
-                init.cfg.databaseId, colId, Appwrite.ID.unique(), data, perms,
-              );
-              return { ok: true, doc, user, tenant_id: tenantId, vehicle_id: vehicleId };
-            } catch (err) {
-              // Se a permissão de Team for recusada, tenta só o dono — sem fingir sucesso.
-              if (perms.length > 3) {
-                const doc = await this.databases.createDocument(
-                  init.cfg.databaseId, colId, Appwrite.ID.unique(), data, perms.slice(0, 3),
-                );
-                return { ok: true, doc, user, tenant_id: tenantId, vehicle_id: vehicleId, team_permission: false };
-              }
-              throw err;
-            }
+            const doc = await this.databases.createDocument(
+              init.cfg.databaseId, colId, Appwrite.ID.unique(), data, perms,
+            );
+            return { ok: true, doc, user, tenant_id: tenantId, vehicle_id: vehicleId };
           },
 
           async listRecentGps(minutes = 30, limit = 100) {
@@ -7925,7 +8042,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
                 (d) => new Date(d.recorded_at || d.$createdAt).getTime() >= Date.now() - minutes * 60000,
               );
             }
-            const idn = this.identityOf(user);
+            const idn = await this.identity();
             const documents = (res.documents || []).filter((d) => {
               if (idn.role === "driver") return d.user_id === user.$id;
               return d.tenant_id === idn.company_id || d.company_id === idn.company_id || d.user_id === user.$id;
@@ -7959,12 +8076,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               if (!databaseId || !colId) continue;
 
               const perms = [
-                Appwrite.Permission.read(Appwrite.Role.team(op.tenant_id)),
+                Appwrite.Permission.read(Appwrite.Role.team(op.tenant_id, "operator")),
                 Appwrite.Permission.update(
-                  Appwrite.Role.team(op.tenant_id, "admin"),
+                  Appwrite.Role.team(op.tenant_id, "operator"),
                 ),
                 Appwrite.Permission.delete(
-                  Appwrite.Role.team(op.tenant_id, "admin"),
+                  Appwrite.Role.team(op.tenant_id, "operator"),
                 ),
               ];
 
