@@ -466,6 +466,7 @@
         box-shadow: 0 10px 28px rgba(0,0,0,.5); pointer-events: none;
       }
       .map-legend-item { display: inline-flex; align-items: center; white-space: nowrap; }
+      .map-legend-item[hidden] { display: none; }
       .map-legend-status { color: #cbd5e1; font-weight: 500; white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; flex: 1 1 260px; line-height: 1.45; overflow-wrap: anywhere; }
       .real-gps-pin { width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#16a34a;color:#fff;border:3px solid #fff;box-shadow:0 0 0 4px rgba(22,163,74,.35),0 8px 22px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer; }
       .real-gps-pin span { transform:rotate(45deg); }
@@ -2596,7 +2597,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           ${Object.entries(POI_CATEGORIES).map(([k,c])=>btn(k,c.sigla,c.label,c.color)).join("")}
           ${btn("prf","📊","Acidentes PRF (trecho)","#b91c1c")}
           ${btn("relatos","⚠️","Relatos motoristas","#f59e0b")}
-          ${routePointsOn()?"":'<span class="map-legend-item">📍 Pontos da rota ocultos — ligue no botão acima</span>'}
+          <span class="map-legend-item" data-route-points-note${routePointsOn()?" hidden":""}>📍 Pontos da rota ocultos — ligue no botão acima</span>
           <span class="map-legend-item">▲ frota simulada</span><span class="map-legend-item">📍 GPS REAL (celular)</span>
           <span id="poi-status" class="map-legend-status">${esc(lastPoiStatus)}</span><span class="map-legend-status">© OpenStreetMap contributors</span><span id="hospital-nearest" class="map-legend-status" style="color:#fecaca;font-weight:700">${poiCache.some(p=>p.cat==="hospital")?"✚ Hospital/clínica na rota: ver pino vermelho":routeIntelStatus==="buscando"?"✚ Hospital/clínica na rota: buscando…":"✚ Nenhum hospital/clínica mapeado neste corredor"}</span>
         </div>`;
@@ -2629,6 +2630,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           b.setAttribute("aria-pressed",String(on));
           b.textContent=`📍 Pontos da rota: ${on?"ligado":"desligado"}`;
           b.classList.toggle("active-tool",on);
+        });
+        // Legenda acompanha o botao na hora: ligado NAO diz "ocultos"
+        // (antes o aviso ficava preso ate redesenhar o modulo).
+        document.querySelectorAll("[data-route-points-note]").forEach(n=>{
+          n.hidden=on;
         });
       }
       function toggleRoutePoints(){
