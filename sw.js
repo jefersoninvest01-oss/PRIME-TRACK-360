@@ -1,8 +1,9 @@
 // PrimeTrack 360 — service worker (PWA modo motorista)
 // Cache do app shell para abrir sem internet; dados (Appwrite/API)
 // nunca sao cacheados: GPS/fila vivem no aparelho e sincronizam online.
-const CACHE = "primetrack360-v1";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+// pois-brasil.json (base local OSM) entra no shell: mapa com pontos offline.
+const CACHE = "primetrack360-v2";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./pois-brasil.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
