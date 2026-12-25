@@ -347,6 +347,19 @@
         opacity: 0.95;
         transform: translateY(-1px);
       }
+      /* GPS ligado: verde bem visível (módulo 13) */
+      button.action.gps-on {
+        background: linear-gradient(135deg, #16a34a, #22c55e 55%, #4ade80);
+        color: #04150a;
+        box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.65), 0 10px 26px rgba(34, 197, 94, 0.45);
+      }
+      button.secondary.fence-on {
+        background: rgba(34, 197, 94, 0.22);
+        border-color: #22c55e;
+        color: #bbf7d0;
+        font-weight: 800;
+        box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.5), 0 8px 20px rgba(34, 197, 94, 0.3);
+      }
       button.secondary {
         background: var(--panel-2);
         color: var(--text);
@@ -6414,7 +6427,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         if(!window.PT_APPWRITE?.driverCode){say("Serviço de vínculo indisponível. Recarregue logado.");return}
         try{
           const r=await window.PT_APPWRITE.driverCode("redeem",raw);
-          say(r.already?"✅ Você já está vinculado a esta empresa. Recarregue para ver sua rota.":"✅ Vinculado à empresa como motorista. Recarregue para ver só a sua rota e ativar o GPS.");
+          // Vinculo novo muda company_id/papel: limpa cache de identidade,
+          // reenvia fila e a ultima posicao ja com tenant/permissao da empresa.
+          try{window.PT_APPWRITE._idnCache=null;await window.PT_APPWRITE.identity(true)}catch(e){}
+          if(typeof pt13FlushQueue==="function")pt13FlushQueue();
+          if(typeof pt13Last!=="undefined"&&pt13Last&&typeof pt13MaybeSend==="function"){pt13LastSentAt=0;pt13MaybeSend(pt13Last)}
+          say(r.already?"✅ Você já está vinculado a esta empresa. Ative o GPS no módulo 13 — a torre da empresa passa a ver.":"✅ Vinculado à empresa como motorista. Ative o GPS no módulo 13 — a torre da empresa passa a ver só você.");
           if(window.PT_AUDIT?.log)PT_AUDIT.log({modulo:"MOTORISTA",acao:"CODIGO_VINCULADO",entidade:"driver-code"});
           return r;
         }catch(err){
@@ -6472,6 +6490,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       const PT13_KEY="pt360_gps_v1";
       const PT13_QUEUE_KEY="pt360_gps_queue_v1";
       let pt13Watch=null, pt13Wake=null, pt13Last=null, pt13Flags={}, pt13Cooldown={};
+      let pt13Starting=false, pt13StartToken=0;
       let pt13LastSentAt=0, pt13LastSentFix=null, pt13Sending=false;
       function pt13Queue(){try{return JSON.parse(localStorage.getItem(PT13_QUEUE_KEY))||[]}catch{return[]}}
       function pt13QueueSave(q){try{localStorage.setItem(PT13_QUEUE_KEY,JSON.stringify(q.slice(-200)))}catch{}}
@@ -6514,9 +6533,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const meta=pt13Vehicle();
         pt13Sending=true;
         try{
-          await pt13SendFix(fix,meta);
+          const sent=await pt13SendFix(fix,meta);
           pt13LastSentAt=now; pt13LastSentFix={lat:fix.lat,lon:fix.lon};
-          pt13SendStatus("✅ Enviado à central às "+new Date().toLocaleTimeString("pt-BR")+" • "+(meta.plate||meta.vehicle_id)+" — a torre (Módulo 1) lê de gps_readings.");
+          pt13SendStatus(sent&&sent.team===false
+            ? "🟠 GPS enviado só para a SUA conta ("+(sent.email||"")+") às "+new Date().toLocaleTimeString("pt-BR")+" — você ainda não está vinculado como motorista de uma empresa, então a torre de outra conta NÃO vê. Vincule pelo código/convite da empresa acima ou entre com a mesma conta da torre."
+            : "✅ Enviado à central da empresa às "+new Date().toLocaleTimeString("pt-BR")+" • "+(meta.plate||meta.vehicle_id)+" • conta "+(sent?.email||"")+" — a torre (Módulo 1) lê de gps_readings.");
           pt13Sending=false;
           pt13FlushQueue();
         }catch(err){
@@ -6538,6 +6559,33 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       function pt13State(){try{return JSON.parse(localStorage.getItem(PT13_KEY))||{}}catch{return{}}}
       function pt13Save(v){try{localStorage.setItem(PT13_KEY,JSON.stringify(v))}catch{}}
       function pt13Cfg(){const v=pt13State();return{speedLimit:v.speedLimit||90,deviationKm:v.deviationKm||5,fenceRadiusM:v.fenceRadiusM||500,fenceLat:v.fenceLat??null,fenceLon:v.fenceLon??null,notify:!!v.notify}}
+      // Botão GPS + cerca: estado visual único (verde = ligado).
+      function pt13PaintToggle(){
+        const on=pt13Watch!=null||pt13Starting;
+        const cfg=pt13Cfg();
+        const b=document.getElementById("pt13-toggle");
+        if(b){b.textContent=on?"🟢 GPS ativo — toque para desligar":"📍 Ativar GPS real";
+          b.classList.toggle("gps-on",on);b.setAttribute("aria-pressed",on?"true":"false");}
+        const fb=document.getElementById("pt13-fence-btn");
+        if(fb){
+          fb.textContent=on
+            ?(cfg.fenceLat!=null?`⭕ Cerca ligada • raio ${cfg.fenceRadiusM} m`:"⭕ Cerca ligando aqui…")
+            :(cfg.fenceLat!=null?`⭕ Cerca definida • raio ${cfg.fenceRadiusM} m (liga com o GPS)`:"⭕ Definir cerca aqui");
+          fb.classList.toggle("fence-on",on);
+          fb.setAttribute("aria-pressed",on&&cfg.fenceLat!=null?"true":"false");
+        }
+        return on;
+      }
+      // Cerca liga junto com o GPS: sem centro definido, usa a posição atual.
+      function pt13EnsureFence(fix){
+        const cfg=pt13Cfg();
+        if(cfg.fenceLat!=null||!fix)return false;
+        const v=pt13State();v.fenceLat=fix.lat;v.fenceLon=fix.lon;pt13Save(v);
+        pt13Flags.inside=true;
+        toast(`⭕ Cerca eletrônica ligada aqui (raio ${cfg.fenceRadiusM} m).`);
+        pt13PaintToggle();
+        return true;
+      }
       function pt13Alerts(){return pt13State().alerts||[]}
       function pt13Rad(d){return d*Math.PI/180}
       function pt13DistKm(a,b,c,d){const x=pt13Rad(c-a),y=pt13Rad(d-b);const h=Math.sin(x/2)**2+Math.cos(pt13Rad(a))*Math.cos(pt13Rad(c))*Math.sin(y/2)**2;return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))}
@@ -6585,12 +6633,13 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         set("pt13-time",new Date(fix.at).toLocaleTimeString("pt-BR"));
         const link=document.getElementById("pt13-maplink");
         if(link){link.href=`https://www.openstreetmap.org/?mlat=${fix.lat}&mlon=${fix.lon}#map=15/${fix.lat}/${fix.lon}`;link.style.display="inline-block"}
+        pt13PaintToggle();
       }
       const PT13_CONSENT_KEY="pt360_gps_consent_v1";
       function pt13Consent(){try{return JSON.parse(localStorage.getItem(PT13_CONSENT_KEY))}catch{return null}}
       async function pt13GiveConsent(){
         const box=document.getElementById("pt13-consent-check");
-        if(box&&!box.checked){toast("Marque o consentimento de localização para ativar o GPS.");return false}
+        if(box&&!box.checked){toast("Marque o consentimento de localização (logo abaixo) para ativar o GPS.");box.scrollIntoView({behavior:"smooth",block:"center"});box.focus();return false}
         const consent={accepted:true,at:new Date().toISOString(),retention_days:90,purpose:"exibição na central de despacho da empresa (torre de controle)"};
         try{localStorage.setItem(PT13_CONSENT_KEY,JSON.stringify(consent))}catch{}
         if(!pt13IsDemo()&&window.PT_APPWRITE?.recordConsent){try{await window.PT_APPWRITE.recordConsent(consent)}catch{}}
@@ -6600,7 +6649,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const st=document.getElementById("pt13-lgpd-status");
         if(!confirm("Excluir seus dados de localização? Isso apaga a fila/histórico deste aparelho e, logado, suas leituras gps_readings no Appwrite."))return;
         pt13Stop(false);pt13QueueSave([]);
-        const v=pt13State();delete v.lastFix;v.alerts=[];pt13Save(v);
+        const v=pt13State();delete v.lastFix;delete v.fenceLat;delete v.fenceLon;v.alerts=[];pt13Save(v);pt13Last=null;
         try{localStorage.removeItem(PT13_CONSENT_KEY)}catch{}
         let msg="✅ Dados de localização deste aparelho excluídos (fila, última posição, alertas e consentimento).";
         if(!pt13IsDemo()&&window.PT_APPWRITE?.deleteMyGps){
@@ -6653,18 +6702,28 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       setInterval(()=>{if(pt13Queue().length&&navigator.onLine)pt13FlushQueue()},30000);
       async function pt13Start(){
         const st=document.getElementById("pt13-status");
-        if(!(await pt13GiveConsent())){if(st)st.textContent="⚪ GPS não ativado: falta o seu consentimento de localização (LGPD) abaixo.";return}
-        if(!("geolocation"in navigator)){if(st)st.textContent="🔴 Este navegador não tem GPS (Geolocation).";return}
-        if(!window.isSecureContext){if(st)st.textContent="🔴 GPS exige HTTPS (ou localhost). Abra pelo link oficial do site.";return}
-        if(st)st.textContent="⏳ Pedindo permissão de localização… toque em Permitir.";
+        const token=++pt13StartToken;
+        // Clicou: botão já fica verde "GPS ativo" (e a cerca junto).
+        // Se faltar consentimento/permissão, volta ao estado desligado.
+        pt13Starting=true;pt13PaintToggle();
+        if(!(await pt13GiveConsent())){if(token===pt13StartToken){pt13Starting=false;pt13PaintToggle()}
+          if(st)st.textContent="⚪ GPS não ativado: falta o seu consentimento de localização (LGPD) abaixo.";return}
+        if(token!==pt13StartToken)return; // desligou enquanto ligava
+        if(!("geolocation"in navigator)){pt13Starting=false;pt13PaintToggle();
+          if(st)st.textContent="🔴 Este navegador não tem GPS (Geolocation).";return}
+        if(!window.isSecureContext){pt13Starting=false;pt13PaintToggle();
+          if(st)st.textContent="🔴 GPS exige HTTPS (ou localhost). Abra pelo link oficial do site.";return}
+        if(st)st.textContent="🟢 GPS ativo — pedindo permissão de localização… toque em Permitir.";
+        if(pt13Last)pt13EnsureFence(pt13Last); // cerca liga junto, aqui
         await pt13WakeAcquire();
+        if(token!==pt13StartToken)return;
         pt13Watch=navigator.geolocation.watchPosition(pos=>{
           const c=pos.coords;let speedKmh=(c.speed!=null&&c.speed>=0)?c.speed*3.6:null;
           if(speedKmh==null&&pt13Last){const dt=(pos.timestamp-pt13Last.at)/1000;
             if(dt>=3){const km=pt13DistKm(pt13Last.lat,pt13Last.lon,c.latitude,c.longitude);
               if(km*1000>c.accuracy){const calc=km/(dt/3600);if(calc<=220)speedKmh=calc}}}
           const fix={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy||999,speedKmh,heading:c.heading,at:pos.timestamp};
-          pt13Last=fix;pt13Evaluate(fix);pt13Paint(fix);pt13MaybeSend(fix);
+          pt13Last=fix;pt13EnsureFence(fix);pt13Evaluate(fix);pt13Paint(fix);pt13MaybeSend(fix);
           const v=pt13State();v.lastFix={lat:fix.lat,lon:fix.lon,at:fix.at};pt13Save(v);
         },err=>{
           const msg=err.code===1?"🔴 Permissão negada. Libere a localização do site nas configurações do navegador e tente de novo.":
@@ -6673,15 +6732,16 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           const e=document.getElementById("pt13-status");if(e)e.textContent=msg;
           if(err.code===1)pt13Stop(false);
         },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
-        const b=document.getElementById("pt13-toggle");if(b)b.textContent="⏹ Parar GPS";
+        pt13Starting=false;pt13PaintToggle();
       }
       function pt13Stop(announce=true){
+        pt13StartToken++;pt13Starting=false;
         if(pt13Watch!=null)navigator.geolocation.clearWatch(pt13Watch);pt13Watch=null;pt13Flags={};
         try{pt13Wake?.release()}catch{} pt13Wake=null;
         const st=document.getElementById("pt13-status");if(st&&announce)st.textContent="⚪ GPS parado. Toque em Ativar para compartilhar a posição real deste aparelho.";
-        const b=document.getElementById("pt13-toggle");if(b)b.textContent="📍 Ativar GPS real";
+        pt13PaintToggle();
       }
-      function pt13Toggle(){pt13Watch==null?pt13Start():pt13Stop()}
+      function pt13Toggle(){(pt13Watch==null&&!pt13Starting)?pt13Start():pt13Stop()}
       function pt13SaveCfg(){
         const v=pt13State();
         v.speedLimit=Math.max(10,positiveNum(document.getElementById("pt13-limit").value,90));
@@ -6692,7 +6752,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       function pt13SetFenceHere(){
         if(!pt13Last){toast("Ative o GPS primeiro para usar sua posição como centro da cerca.");return}
         const v=pt13State();v.fenceLat=pt13Last.lat;v.fenceLon=pt13Last.lon;pt13Save(v);pt13Flags.inside=true;
-        toast("Cerca definida na sua posição atual.");renderView();
+        toast(`⭕ Cerca eletrônica ligada aqui (raio ${pt13Cfg().fenceRadiusM} m).`);
+        const fe=document.getElementById("pt13-fence");
+        if(fe)fe.textContent=`Dentro • 0 m do centro (raio ${pt13Cfg().fenceRadiusM} m)`;
+        pt13PaintToggle();
       }
       async function pt13Notify(){
         if(!("Notification"in window)){toast("Este navegador não suporta notificações.");return}
@@ -6702,7 +6765,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       }
       function pt13ClearAlerts(){const v=pt13State();v.alerts=[];pt13Save(v);renderView()}
       function renderRealGps(el){
-        const cfg=pt13Cfg();const t=state.sharedTrip;const active=pt13Watch!=null;
+        const cfg=pt13Cfg();const t=state.sharedTrip;const active=pt13Watch!=null||pt13Starting;
         el.innerHTML=`
         <div class="disclaimer"><strong>GPS real, com a sua permissão.</strong> Este módulo usa a localização real <em>deste aparelho</em> (celular do motorista) para velocidade, cerca eletrônica e desvio da rota ${esc(t.originName)} → ${esc(t.destName)}. <strong>Envio à central:</strong> logado com sua conta, a posição é enviada ao Appwrite (<b>gps_readings</b>) a cada ~12s ou 100 m e aparece na torre (Módulo 1) como pino verde <b>GPS REAL</b>. Sem login/demonstração, fica só neste aparelho, na fila — o status abaixo diz a verdade. Mantenha esta tela aberta; com a tela apagada o navegador pode pausar o GPS. Link direto do motorista: <b>?driver=1</b></div>
         ${ptInviteDriverCardHtml("13")}
@@ -6719,10 +6782,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             <div class="kpi-card"><div class="muted">Precisão do GPS</div><div class="kpi-val" id="pt13-acc">—</div><div class="kpi-hint">Direção: <span id="pt13-heading">—</span></div></div>
             <div class="kpi-card"><div class="muted">Desvio da rota</div><div class="kpi-val" id="pt13-dev" style="font-size:1.1rem">—</div><div class="kpi-hint">Alerta acima de ${cfg.deviationKm} km da linha da rota</div></div>
           </div>
-          <p class="muted">Cerca eletrônica: <strong id="pt13-fence">${cfg.fenceLat==null?"não definida — ative o GPS e toque em “Definir cerca aqui”":"centro definido • raio "+cfg.fenceRadiusM+" m"}</strong></p>
+          <p class="muted">Cerca eletrônica: <strong id="pt13-fence">${cfg.fenceLat==null?"liga junto com o GPS, definida na sua posição (raio "+cfg.fenceRadiusM+" m)":(active?"ligada":"centro definido")+" • raio "+cfg.fenceRadiusM+" m"}</strong></p>
+          <p class="muted">Antes de ativar: marque o <b>consentimento LGPD</b> no card Privacidade abaixo (sem ele o GPS não coleta) e permita a localização quando o celular pedir.</p>
           <div class="row">
-            <button class="action" id="pt13-toggle" onclick="pt13Toggle()">${active?"⏹ Parar GPS":"📍 Ativar GPS real"}</button>
-            <button class="secondary" onclick="pt13SetFenceHere()">⭕ Definir cerca aqui</button>
+            <button class="action${active?" gps-on":""}" id="pt13-toggle" aria-pressed="${active}" onclick="pt13Toggle()">${active?"🟢 GPS ativo — toque para desligar":"📍 Ativar GPS real"}</button>
+            <button class="secondary${active?" fence-on":""}" id="pt13-fence-btn" aria-pressed="${active&&cfg.fenceLat!=null}" onclick="pt13SetFenceHere()">${active?(cfg.fenceLat!=null?`⭕ Cerca ligada • raio ${cfg.fenceRadiusM} m`:"⭕ Cerca ligando aqui…"):(cfg.fenceLat!=null?`⭕ Cerca definida • raio ${cfg.fenceRadiusM} m (liga com o GPS)`:"⭕ Definir cerca aqui")}</button>
             <button class="secondary" onclick="pt13Notify()">${cfg.notify?"🔔 Notificações ativas":"🔔 Ativar notificações"}</button>
             <a id="pt13-maplink" class="secondary" style="display:none;padding:10px 14px;border-radius:12px;text-decoration:none" target="_blank" rel="noopener">Ver minha posição no mapa ↗</a>
           </div>
@@ -7635,8 +7699,18 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             }
             const prefs = user?.prefs || {};
             const wanted = String(prefs.company_id || prefs.tenant_id || "");
+            // Link do motorista (?driver=1/code): se a mesma conta tambem
+            // e operadora da propria empresa, o GPS tem que ir para a
+            // empresa onde ela e MOTORISTA — senao grava tenant/permissao
+            // da empresa errada e a torre nunca ve (bug 25/12).
+            let driverMode = false;
+            try { const q = new URLSearchParams(location.search || "");
+              driverMode = q.get("driver") === "1" || !!q.get("code"); } catch {}
+            const hasOp = (m) => (m.roles || []).some((r) =>
+              ["operator","admin","owner"].includes(String(r).toLowerCase()));
             const picked = list.find((m) => m.teamId === wanted)
-              || list.find((m) => (m.roles || []).some((r) => ["operator","admin","owner"].includes(String(r).toLowerCase())))
+              || (driverMode ? list.find((m) => !hasOp(m)) : null)
+              || list.find(hasOp)
               || list[0];
             const roles = (picked.roles || []).map((r) => String(r).toLowerCase());
             const role = roles.some((r) => ["operator","admin","owner"].includes(r))
@@ -7668,13 +7742,17 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             if (!init.ok) throw new Error("Appwrite não configurado");
             const user = await this.account.get();
             const now = Date.now();
+            let driverMode = false;
+            try { const q = new URLSearchParams(location.search || "");
+              driverMode = q.get("driver") === "1" || !!q.get("code"); } catch {}
             if (!force && this._idnCache && this._idnCache.userId === user.$id
+                && this._idnCache.driverMode === driverMode
                 && now - this._idnCache.at < 60000) {
               return { ...this._idnCache.idn, user, cfg: init.cfg };
             }
             const memberships = await this.membershipsOf(user);
             const idn = this.identityOf(user, memberships);
-            this._idnCache = { userId: user.$id, at: now, idn };
+            this._idnCache = { userId: user.$id, at: now, idn, driverMode };
             return { ...idn, cfg: init.cfg };
           },
 
@@ -8183,7 +8261,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             const doc = await this.databases.createDocument(
               init.cfg.databaseId, colId, Appwrite.ID.unique(), data, perms,
             );
-            return { ok: true, doc, user, tenant_id: tenantId, vehicle_id: vehicleId };
+            return { ok: true, doc, user, tenant_id: tenantId, company_id: tenantId,
+              vehicle_id: vehicleId, role: idn.role, team: !!idn.team,
+              email: user.email || null };
           },
 
           async listRecentGps(minutes = 30, limit = 100) {
@@ -8193,13 +8273,21 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             const Appwrite = window.Appwrite;
             const colId = init.cfg.collections?.gps_readings || init.cfg.collections?.gps;
             const since = new Date(Date.now() - minutes * 60000).toISOString();
+            const idn0 = await this.identity();
             let res;
             try {
+              // Filtro tenant no servidor: sem ele, limit(100) pode encher
+              // com leituras antigas/outras e a torre nao ver a recente.
               res = await this.databases.listDocuments(init.cfg.databaseId, colId, [
+                Appwrite.Query.equal("tenant_id", idn0.company_id),
                 Appwrite.Query.greaterThanEqual("recorded_at", since),
                 Appwrite.Query.orderDesc("recorded_at"),
                 Appwrite.Query.limit(limit),
               ]);
+              if (!(res.documents || []).length && !idn0.team) {
+                // Operador solo: GPS dele mesmo (tenant = proprio id ja
+                // coberto acima); nada a buscar fora da permissao dele.
+              }
             } catch (err) {
               // Fallback: últimas leituras visíveis, filtradas no cliente.
               res = await this.databases.listDocuments(init.cfg.databaseId, colId, [
@@ -8210,7 +8298,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
                 (d) => new Date(d.recorded_at || d.$createdAt).getTime() >= Date.now() - minutes * 60000,
               );
             }
-            const idn = await this.identity();
+            const idn = idn0;
             const documents = (res.documents || []).filter((d) => {
               if (idn.role === "driver") return d.user_id === user.$id;
               return d.tenant_id === idn.company_id || d.company_id === idn.company_id || d.user_id === user.$id;
