@@ -941,6 +941,14 @@
         @media (max-width:960px){.map-ai-banner{max-height:72px;max-width:calc(100% - 20px)}}
         .map-ai-banner button{background:rgba(56,189,248,.2);color:#e0f2fe;border:1px solid rgba(56,189,248,.7);border-radius:999px;padding:2px 10px;font-weight:800;cursor:pointer;margin-left:8px;white-space:nowrap}
         .poi-pin.hospital{width:32px;height:32px;font-size:17px;background:#dc2626!important;border:3px solid #fff;box-shadow:0 0 0 4px rgba(220,38,38,.45),0 6px 18px rgba(0,0,0,.65);z-index:5}
+        /* Visao geral (zoom baixo): pin/cluster menor e translucido p/
+           nao cobrir a rota; aproximar devolve o tamanho cheio. */
+        .poi-pin.overview{width:20px;height:20px;font-size:10px;border-width:1.5px;opacity:.82;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+        .poi-pin.overview.hospital,.poi-pin.overview.prf{width:22px;height:22px;font-size:11px;border-width:2px}
+        .poi-pin.overview.altura-alerta{opacity:1}
+        /* Linha da rota ativa ACIMA dos marcadores (overlay SVG; no
+           MapLibre o layer GL fica sob os pinos DOM). Sem capturar clique. */
+        .route-line-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
         .poi-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid #fff; vertical-align: -1px; }
         .demo-seal {
           background: var(--gloss), linear-gradient(120deg, #1c1c22, #000);
@@ -1215,6 +1223,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         mapBearing: -10,
         liveTracking: true,
         poiLayers: { posto: true, descanso: true, oficinas: true, policia: true, hospital: true, pedagio: true, altura: true, prf: true, relatos: true },
+        showRoutePoints: false, // mapa limpo por padrao (rota+veiculo); botao Pontos da rota liga
         wmsFilters: {
           query: "",
           category: "ALL",
@@ -1504,7 +1513,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               ...(parsed.sharedTrip || {}),
             },
             tripDre: { ...deepClone(DEFAULT_STATE.tripDre), ...(parsed.tripDre || {}) },
-            poiLayers: { posto: true, descanso: true, oficinas: true, policia: true, hospital: true, pedagio: true, altura: true, prf: true, relatos: true },
+            poiLayers: { posto: true, descanso: true, oficinas: true, policia: true, hospital: true, pedagio: true, altura: true, prf: true, relatos: true, ...(parsed.poiLayers || {}) },
+            // Preferencia salva; sem registro = mapa limpo (desligado).
+            showRoutePoints: parsed.showRoutePoints === true,
             tripClosures: Array.isArray(parsed.tripClosures) ? parsed.tripClosures.slice(0,100) : [],
           };
           merged.fleet =
@@ -2323,6 +2334,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
                 <button class="secondary" onclick="toggleMapPitch3D()">3D / 2D</button>
                 <button class="secondary" onclick="rotateMap3D()">Girar 360°</button>
                 <button class="secondary" onclick="resetMapCamera3D()">Visão Geral</button>
+                ${routePointsButtonHtml()}
               </div>
             </div>
             <div class="map-canvas-wrap">
@@ -2584,6 +2596,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           ${Object.entries(POI_CATEGORIES).map(([k,c])=>btn(k,c.sigla,c.label,c.color)).join("")}
           ${btn("prf","📊","Acidentes PRF (trecho)","#b91c1c")}
           ${btn("relatos","⚠️","Relatos motoristas","#f59e0b")}
+          ${routePointsOn()?"":'<span class="map-legend-item">📍 Pontos da rota ocultos — ligue no botão acima</span>'}
           <span class="map-legend-item">▲ frota simulada</span><span class="map-legend-item">📍 GPS REAL (celular)</span>
           <span id="poi-status" class="map-legend-status">${esc(lastPoiStatus)}</span><span class="map-legend-status">© OpenStreetMap contributors</span><span id="hospital-nearest" class="map-legend-status" style="color:#fecaca;font-weight:700">${poiCache.some(p=>p.cat==="hospital")?"✚ Hospital/clínica na rota: ver pino vermelho":routeIntelStatus==="buscando"?"✚ Hospital/clínica na rota: buscando…":"✚ Nenhum hospital/clínica mapeado neste corredor"}</span>
         </div>`;
@@ -2601,16 +2614,49 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         else renderPoiMarkers();
       }
       window.togglePoiLayer=togglePoiLayer;
+      // Pontos da rota: mapa LIMPO por padrao (so rota + veiculo).
+      // O botao liga/desliga todas as categorias de uma vez; a
+      // preferencia fica salva no state (localStorage). Os dados
+      // seguem carregando p/ IA/inteligencia, so nao ficam expostos.
+      function routePointsOn(){return state.showRoutePoints===true}
+      function routePointsButtonHtml(){
+        const on=routePointsOn();
+        return `<button type="button" class="secondary" data-route-points-toggle aria-pressed="${on}" title="Mostrar ou ocultar os pontos da rota (posto, apoio, policia, oficina, hospital, pedagio, altura)" onclick="toggleRoutePoints()">📍 Pontos da rota: ${on?"ligado":"desligado"}</button>`;
+      }
+      function syncRoutePointsButtons(){
+        const on=routePointsOn();
+        document.querySelectorAll("[data-route-points-toggle]").forEach(b=>{
+          b.setAttribute("aria-pressed",String(on));
+          b.textContent=`📍 Pontos da rota: ${on?"ligado":"desligado"}`;
+          b.classList.toggle("active-tool",on);
+        });
+      }
+      function toggleRoutePoints(){
+        state.showRoutePoints=!routePointsOn();
+        saveState();syncRoutePointsButtons();
+        if(state.showRoutePoints&&!poiCache.length&&typeof fetchPois==="function")fetchPois();
+        else renderPoiMarkers();
+      }
+      window.toggleRoutePoints=toggleRoutePoints;
+      window.routePointsOn=routePointsOn;
+      function mapCurrentZoom(){
+        try{if(map3D&&map3D.getZoom)return map3D.getZoom()}catch{}
+        try{if(leafletMap&&leafletMap.getZoom)return leafletMap.getZoom()}catch{}
+        return 10;
+      }
       function addRouteMarker(lat,lon,cls,icon,color,title,popupHtml){
+        // Zoom baixo = visao geral: pin menor/translucido (classe CSS).
+        const overview=mapCurrentZoom()<6.5?" overview":"";
         if(map3D&&typeof maplibregl!=="undefined"){
           const pin=document.createElement("div");
-          pin.className="poi-pin "+cls;pin.dataset.routePin=cls||"poi";
+          pin.className="poi-pin "+cls+overview;pin.dataset.routePin=cls||"poi";
           if(color)pin.style.background=color;
           pin.textContent=icon;pin.title=title;
-          poiMarkers.push(new maplibregl.Marker({element:pin}).setLngLat([lon,lat])
+          poiMarkers.push(new maplibregl.Marker({element:pin,opacity:(overview&&cls!=="altura-alerta")?0.82:1}).setLngLat([lon,lat])
             .setPopup(new maplibregl.Popup({offset:16}).setHTML(popupHtml)).addTo(map3D));
         }else if(leafletMap&&typeof L!=="undefined"){
-          const iconEl=L.divIcon({className:"",html:`<div class="poi-pin ${cls}" data-route-pin="${cls||"poi"}" style="background:${color||"#334155"}">${icon}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
+          const size=overview?20:28;
+          const iconEl=L.divIcon({className:"",html:`<div class="poi-pin ${cls}${overview}" data-route-pin="${cls||"poi"}" style="background:${color||"#334155"}">${icon}</div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]});
           poiMarkers.push(L.marker([lat,lon],{icon:iconEl,title}).addTo(leafletMap).bindPopup(popupHtml));
         }
       }
@@ -2689,6 +2735,18 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         poiMarkers.forEach((m) => m.remove());
         poiMarkers = [];
         if ((!map3D||typeof maplibregl==="undefined")&&!leafletMap) return;
+        // Auto-recupera pinos da frota se uma corrida de re-render os
+        // removeu depois do load do mapa (veiculo sempre visivel).
+        if(map3D&&!mapMarkers3D.length&&state.fleet&&state.fleet.length){try{addFleetOverlays3D()}catch{}}
+        // Mapa limpo por padrao: sem o botao ligado, nenhum ponto de
+        // categoria fica exposto (so rota + veiculo). Dado segue na
+        // IA/inteligencia; ligar mostra as categorias escolhidas.
+        if(!routePointsOn()){
+          window.__ptMarkerStats={zoom:Math.round(mapCurrentZoom()*100)/100,visiblePois:poiCache.length,
+            target:0,cell:null,clusters:0,prf:0,relatos:0,poiMarkers:0,routePointsOn:false,at:Date.now()};
+          if(typeof drawRouteLineOverlay==="function")drawRouteLineOverlay();
+          return;
+        }
         const layers=state.poiLayers||{};
         let ref=null;try{ref=routeRefPoint()}catch{}
         const distTxt=(lat,lon)=>{
@@ -2697,13 +2755,23 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           return `<br/>Distância: <b>${routeFmtKm(routeKm(ref.lat,ref.lon,lat,lon))}</b> em linha reta (${esc(ref.fonte)})${along}`;
         };
         const visiblePois=poiCache.filter((p) => layers[p.cat]!==false);
-        // Cluster simples por grade conforme zoom: rota longa com 300+
-        // pontos nao cria 300 pinos DOM de uma vez (trava celular fraco).
-        const zoom=map3D&&map3D.getZoom?map3D.getZoom():(leafletMap&&leafletMap.getZoom?leafletMap.getZoom():10);
-        if(visiblePois.length>160&&zoom<10){
-          const cell=zoom<6?0.9:zoom<8?0.4:0.18;const groups=new Map();
-          visiblePois.forEach(p=>{const k=p.cat+"|"+Math.round(p.lat/cell)+"|"+Math.round(p.lon/cell);
-            if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)});
+        // Cluster por grade ADAPTATIVA conforme zoom, com teto de
+        // marcadores: visao geral (zoom<6,5) no max ~28 clusters POI
+        // (+PRF/relatos/frota ~40 no total) p/ nao cobrir a rota nem
+        // travar celular fraco. A grade cresce ate caber no teto;
+        // aproximar o mapa abre os pontos um a um.
+        const zoom=mapCurrentZoom();
+        const markerTarget=zoom<6.5?28:zoom<8?64:zoom<9?110:160;
+        let clusterCell=null,clusterCount=0;
+        if(visiblePois.length>markerTarget&&zoom<10){
+          let cell=zoom<6.5?2.2:zoom<8?0.9:zoom<9?0.4:0.2;
+          let groups=new Map();
+          const regroup=()=>{groups=new Map();
+            visiblePois.forEach(p=>{const k=p.cat+"|"+Math.round(p.lat/cell)+"|"+Math.round(p.lon/cell);
+              if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)})};
+          regroup();
+          while(groups.size>markerTarget&&cell<9){cell*=1.3;regroup()}
+          clusterCell=Math.round(cell*100)/100;clusterCount=groups.size;
           groups.forEach(list=>{
             const c=POI_CATEGORIES[list[0].cat];if(!c)return;
             const lat=list.reduce((a,x)=>a+x.lat,0)/list.length,lon=list.reduce((a,x)=>a+x.lon,0)/list.length;
@@ -2725,9 +2793,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               `<div style="color:#0b1324;font-size:12px;line-height:1.45;"><strong>${c.sigla} ${esc(p.name)}</strong><br/>${esc(c.label)} • fonte OpenStreetMap${distTxt(p.lat,p.lon)}${p.phone?`<br/>Telefone (OSM): <b>${esc(p.phone)}</b>`:""}${p.detail?`<br/>${esc(p.detail)}`:""}${p.cat==="altura"?`<br/>Altura máxima no mapa: <b>${p.maxheight!=null?String(p.maxheight).replace(".",",")+" m":"sem valor"}</b>${p.structure?` (${esc(p.structure)})`:""}${alturaLocal}${vh!=null?`<br/>Seu veículo/carga: <b>${String(vh).replace(".",",")} m</b> + margem 0,20 m = ${String(Math.round((vh+0.2)*100)/100).replace(".",",")} m<br/><b>${alturaAlerta?"🚨 NÃO PASSA com segurança — desvie antes.":"✅ Passa pela margem (confira a placa no local)."}</b>`:"<br/>Informe a altura do veículo/carga no painel da rota para alertar."}<br/>Dado da comunidade OSM, pode estar incompleto/desatualizado.`:""}${p.cat === "hospital" ? "<br/><b>Emergência: SAMU 192 • Bombeiros 193 • PRF 191</b>" : ""}</div>`);
           });
         // PRF: centroide do trecho de 10 km (coordenadas validas da base),
-        // rotulado aproximado — nunca pino exato inventado.
+        // rotulado aproximado — nunca pino exato inventado. Na visao
+        // geral so os 4 piores trechos (teto de marcadores).
+        let prfCount=0,relatoCount=0;
         if(layers.prf!==false){try{
-          prfNearRoute(8).forEach(x=>{
+          prfNearRoute(zoom<6.5?4:8).forEach(x=>{prfCount++;
             addRouteMarker(x.lat,x.lon,"prf","📊","#b91c1c",`BR-${x.br}/${x.uf} km ${x.kmIni}-${x.kmFim}`,
               `<div style="color:#0b1324;font-size:12px;line-height:1.45;"><strong>📊 Trecho com muitos acidentes — BR-${x.br}/${esc(x.uf)} km ${x.kmIni}–${x.kmFim}</strong> (${esc(x.municipio||"")})<br/><b>${x.acidentes} acidentes</b>, ${x.mortos} mortos, ${x.graves} feridos graves (2024–2025)${distTxt(x.lat,x.lon)}<br/>Fonte oficial PRF Dados Abertos (historico, nao tempo real). Marcador aproximado: centro do trecho de 10 km, nao o local exato de um acidente.</div>`);
           });
@@ -2735,12 +2805,17 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         // Relatos recentes (30 dias) com GPS: relato de usuario, nao oficial.
         if(layers.relatos!==false){try{
           const corte=Date.now()-30*24*3600*1000;
-          routeReports().filter(r=>isFinite(+r.lat)&&isFinite(+r.lon)&&r.lat!=null&&new Date(r.at).getTime()>=corte).slice(0,50)
-          .forEach(r=>{
+          routeReports().filter(r=>isFinite(+r.lat)&&isFinite(+r.lon)&&r.lat!=null&&new Date(r.at).getTime()>=corte).slice(0,zoom<6.5?3:50)
+          .forEach(r=>{relatoCount++;
             addRouteMarker(+r.lat,+r.lon,"relato","⚠️","#f59e0b",REPORT_TYPES[r.type]||r.type,
               `<div style="color:#0b1324;font-size:12px;line-height:1.45;"><strong>${esc(REPORT_TYPES[r.type]||r.type)}</strong>${r.desc?`<br/>${esc(r.desc)}`:""}<br/>${esc(new Date(r.at).toLocaleString("pt-BR"))}${r.plate?` • ${esc(r.plate)}`:""}${distTxt(+r.lat,+r.lon)}<br/><b>Relato de usuario (motorista), nao e dado oficial.</b> Status: ${r.status==="confirmado"?"confirmado pelo operador":"aguardando confirmacao do operador"}.</div>`);
           });
         }catch{}}
+        // Prova de contagem (visao geral limpa) + linha da rota por cima.
+        window.__ptMarkerStats={zoom:Math.round(zoom*100)/100,visiblePois:visiblePois.length,
+          target:markerTarget,cell:clusterCell,clusters:clusterCount,prf:prfCount,relatos:relatoCount,
+          poiMarkers:poiMarkers.length,routePointsOn:true,at:Date.now()};
+        if(typeof drawRouteLineOverlay==="function")drawRouteLineOverlay();
       }
 
       function updateNearestHospital() {
@@ -3213,36 +3288,120 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         return{top,bottom:small?24:28,left:side,right:side};
       }
       window.mapOverlayPadding=mapOverlayPadding;
+      // Linha da rota ativa ACIMA dos marcadores: no MapLibre os pinos
+      // sao DOM e ficam sobre qualquer layer GL, entao a geometria
+      // OSRM e redesenhada num SVG sobre o mapa (sem capturar clique),
+      // atualizado a cada movimento. No Leaflet, pane proprio acima
+      // do markerPane. Sem geometria: reta origem->destino rotulada.
+      let routeLineLeaflet=null;
+      function drawRouteLineOverlay(){
+        try{
+          const{A,B}=routeEndpoints();const key=routeGeometryKey(A,B);
+          const hasGeo=!!(routeGeometry&&routeGeometry.key===key&&routeGeometry.pts.length>1);
+          const pts=hasGeo?routeGeometry.pts:[A,B];
+          if(map3D&&typeof maplibregl!=="undefined"){
+            const container=map3D.getContainer();if(!container)return;
+            let svg=container.querySelector(".route-line-overlay");
+            if(!svg){
+              svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+              svg.setAttribute("class","route-line-overlay");svg.setAttribute("aria-hidden","true");
+              svg.innerHTML='<polyline fill="none" stroke="rgba(2,6,23,.85)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><polyline fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>';
+              container.appendChild(svg);
+            }
+            const w=container.clientWidth,h=container.clientHeight;
+            svg.setAttribute("viewBox",`0 0 ${w} ${h}`);
+            const line=pts.map(p=>{const s=map3D.project([p[1],p[0]]);return Math.round(s.x)+","+Math.round(s.y)}).join(" ");
+            svg.querySelectorAll("polyline").forEach(pl=>pl.setAttribute("points",line));
+            window.__ptRouteLine={pts:pts.length,source:hasGeo?"osrm":"reta",aboveMarkers:true,at:Date.now()};
+          }else if(leafletMap&&typeof L!=="undefined"){
+            if(!leafletMap.getPane("routeLinePane")){
+              leafletMap.createPane("routeLinePane");
+              leafletMap.getPane("routeLinePane").style.zIndex=650;
+              leafletMap.getPane("routeLinePane").style.pointerEvents="none";
+            }
+            if(routeLineLeaflet)routeLineLeaflet.remove();
+            routeLineLeaflet=L.layerGroup([
+              L.polyline(pts,{pane:"routeLinePane",color:"rgba(2,6,23,.85)",weight:7,interactive:false}),
+              L.polyline(pts,{pane:"routeLinePane",color:"#22c55e",weight:3.5,interactive:false}),
+            ]).addTo(leafletMap);
+            window.__ptRouteLine={pts:pts.length,source:hasGeo?"osrm":"reta",aboveMarkers:true,at:Date.now()};
+          }
+        }catch{}
+      }
+      window.drawRouteLineOverlay=drawRouteLineOverlay;
       function fitRouteOnMap(force,opts){
         opts=opts||{};
         const{A,B}=routeEndpoints();const key=routeGeometryKey(A,B);
-        if(!force&&mapFramedRouteKey===key)return;
+        const hasGeo=!!(routeGeometry&&routeGeometry.key===key&&routeGeometry.pts.length>1);
+        const framedKey=key+"|"+(hasGeo?"osrm":"endpoints");
+        // Nao briga com o usuario; mas se a geometria OSRM chegou depois
+        // do enquadramento inicial (so extremos), reenquadra uma vez.
+        if(!force&&(mapFramedRouteKey===framedKey||mapFramedRouteKey===key+"|osrm"))return;
         // Bounds da GEOMETRIA OSRM (estrada real) + origem/destino sempre.
-        const pts=[A,B,...((routeGeometry&&routeGeometry.key===key)?routeGeometry.pts:[])];
+        const pts=[A,B,...(hasGeo?routeGeometry.pts:[])];
         let minLa=90,maxLa=-90,minLo=180,maxLo=-180;
         pts.forEach(p=>{minLa=Math.min(minLa,p[0]);maxLa=Math.max(maxLa,p[0]);minLo=Math.min(minLo,p[1]);maxLo=Math.max(maxLo,p[1])});
         if(maxLa-minLa<0.05){minLa-=0.05;maxLa+=0.05}
         if(maxLo-minLo<0.05){minLo-=0.05;maxLo+=0.05}
         const padding=mapOverlayPadding();
-        // Pitch alto/bearing inclinado cortavam SP e jogavam p/ oceano:
-        // enquadrar com pitch contido e norte p/ cima.
-        const pitch=(typeof opts.pitch==="number")?opts.pitch:Math.min(state.mapPitch3D??25,25);
-        const bearing=(typeof opts.bearing==="number")?opts.bearing:0;
+        const pitch=(typeof opts.pitch==="number")?opts.pitch:0;
         if(map3D&&typeof maplibregl!=="undefined"){
-          mapFramedRouteKey=key;
+          mapFramedRouteKey=framedKey;
           try{map3D.resize()}catch{}
           const bounds=[[minLo,minLa],[maxLo,maxLa]];
-          let cam=null;
-          try{cam=map3D.cameraForBounds(bounds,{padding,bearing})}catch{}
-          const center=cam&&cam.center?[cam.center.lng,cam.center.lat]:[(minLo+maxLo)/2,(minLa+maxLa)/2];
-          const zoom=Math.min((cam&&typeof cam.zoom==="number")?cam.zoom:5,11);
-          window.__ptLastFit={bounds,padding,center,zoom,pitch,bearing,routeKey:key,source:(routeGeometry&&routeGeometry.key===key)?routeGeometry.source:"endpoints",at:Date.now()};
+          const container=map3D.getContainer();
+          const cw=(container&&container.clientWidth)||900,ch=(container&&container.clientHeight)||600;
+          const uw=Math.max(80,cw-padding.left-padding.right),uh=Math.max(80,ch-padding.top-padding.bottom);
+          // Fit pela GEOMETRIA (nao pela caixa lat/lon): girar a caixa
+          // no cameraForBounds infla os cantos vazios e afasta o zoom.
+          // Aqui os pontos da estrada sao projetados (Mercator) e o
+          // bearing que alinha o eixo da rota a tela e o que maximiza
+          // o zoom de enquadramento (busca -60..60, so gira se ganhar
+          // >5% sobre norte p/ cima; rota curta fica norte p/ cima).
+          const proj=p=>{const la=Math.max(-85,Math.min(85,p[0]))*Math.PI/180;
+            return{x:(p[1]+180)/360*512,y:(0.5-Math.log(Math.tan(Math.PI/4+la/2))/(2*Math.PI))*512}};
+          const world=pts.map(proj);
+          const evalBearing=b=>{
+            const r=b*Math.PI/180,cos=Math.cos(r),sin=Math.sin(r);
+            // right=(cos,sin) e up=(sin,-cos) em coords mundo (y p/ sul)
+            let minX=1e18,maxX=-1e18,minY=1e18,maxY=-1e18;
+            world.forEach(w=>{const x=w.x*cos+w.y*sin,y=-(w.x*sin-w.y*cos);
+              if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y});
+            const extX=Math.max(maxX-minX,1e-6),extY=Math.max(maxY-minY,1e-6);
+            return{bearing:b,scale:Math.min(uw/extX,uh/extY),extX,extY,cx:(minX+maxX)/2,cy:(minY+maxY)/2};
+          };
+          let best=evalBearing(0);const base=best;
+          if(typeof opts.bearing==="number")best=evalBearing(opts.bearing);
+          else if(hasGeo&&Math.log2(base.scale)<10.5){
+            for(let b=-60;b<=60;b+=5){const e=evalBearing(b);if(e.scale>best.scale)best=e}
+            const c0=best.bearing;
+            for(let b=c0-4;b<=c0+4;b++){if(b<-60||b>60)continue;const e=evalBearing(b);if(e.scale>best.scale)best=e}
+            if(best.scale<base.scale*1.05)best=base;
+          }
+          const bearing=best.bearing;
+          const zoom=Math.max(3.5,Math.min(Math.log2(best.scale),11));
+          const scale=Math.pow(2,zoom);
+          // Centro: centro da extensao girada, deslocado p/ o centro da
+          // area util (padding do banner IA no topo).
+          const r=bearing*Math.PI/180,cos=Math.cos(r),sin=Math.sin(r);
+          const ox=((padding.left+(cw-padding.right))/2-cw/2)/scale;
+          const oy=((padding.top+(ch-padding.bottom))/2-ch/2)/scale;
+          // tela->mundo: v = right*x - up*y
+          const cxw=best.cx*cos-best.cy*sin-(ox*cos-oy*sin);
+          const cyw=best.cx*sin+best.cy*cos-(ox*sin+oy*cos);
+          const center=[cxw/512*360-180,(2*Math.atan(Math.exp((0.5-cyw/512)*2*Math.PI))-Math.PI/2)*180/Math.PI];
+          window.__ptLastFit={bounds,padding,center,zoom,pitch,bearing,routeKey:key,
+            source:hasGeo?routeGeometry.source:"endpoints",
+            zoomGainVsNorth:Math.round(Math.log2(best.scale/base.scale)*100)/100,
+            container:{w:cw,h:ch},at:Date.now()};
           map3D.easeTo({center,zoom,pitch,bearing,duration:700});
+          map3D.once("moveend",()=>{drawRouteLineOverlay();renderPoiMarkers()});
         }else if(leafletMap&&typeof L!=="undefined"){
-          mapFramedRouteKey=key;
+          mapFramedRouteKey=framedKey;
           leafletMap.fitBounds([[minLa,minLo],[maxLa,maxLo]],{paddingTopLeft:[padding.left,padding.top],paddingBottomRight:[padding.right,padding.bottom],maxZoom:11});
           const c=leafletMap.getCenter();
-          window.__ptLastFit={bounds:[[minLo,minLa],[maxLo,maxLa]],padding,center:[c.lng,c.lat],zoom:leafletMap.getZoom(),pitch:0,bearing:0,routeKey:key,source:(routeGeometry&&routeGeometry.key===key)?routeGeometry.source:"endpoints",at:Date.now()};
+          window.__ptLastFit={bounds:[[minLo,minLa],[maxLo,maxLa]],padding,center:[c.lng,c.lat],zoom:leafletMap.getZoom(),pitch:0,bearing:0,routeKey:key,source:hasGeo?routeGeometry.source:"endpoints",at:Date.now()};
+          drawRouteLineOverlay();
         }
       }
       window.fitRouteOnMap=fitRouteOnMap;
@@ -3432,6 +3591,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           features: lineFeatures,
         };
 
+        // Layer GL pode falhar se o estilo ainda nao carregou (corrida
+        // de re-render); os pinos da frota abaixo nao podem cair junto.
+        try {
         if (map3D.getSource("fleet-corridors")) {
           map3D.getSource("fleet-corridors").setData(geojson);
         } else {
@@ -3472,6 +3634,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           });
         }
 
+        } catch { try { map3D.once("style.load", () => addFleetOverlays3D()); } catch {} }
         state.fleet.forEach((f) => {
           const pin = document.createElement("div");
           const isAlert =
@@ -3570,6 +3733,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           fetchPois();fitRouteOnMap(true);
         });
         map3D.on("zoomend", () => renderPoiMarkers()); // cluster por zoom; arrastar nao refaz busca POI
+        // Linha da rota (overlay) acompanha qualquer movimento da camera.
+        ["move","zoom","rotate","pitch","resize"].forEach(ev=>map3D.on(ev,()=>drawRouteLineOverlay()));
         map3D.on("error", () => {}); // tile pontual falhar não derruba o mapa
       }
 
@@ -3637,12 +3802,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
 
       function resetMapCamera3D() {
         if (!map3D && !leafletMap) return;
-        // Visao Geral: bounds da geometria da rota selecionada, com
-        // padding da IA/legenda; pitch 0 e norte p/ cima p/ SP nao cortar.
+        // Visao Geral: geometria da rota alinhada a tela (bearing
+        // calculado no fit, so gira se ganhar zoom), pitch 0.
         state.mapPitch3D = 0;
-        state.mapBearing = 0;
         saveState();
-        fitRouteOnMap(true,{pitch:0,bearing:0});
+        fitRouteOnMap(true,{pitch:0});
       }
       window.resetMapCamera3D=resetMapCamera3D;
 
@@ -3905,7 +4069,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           // Geometria nova vira base das amostras POI por trecho.
           routeGeometry=routeGeometryBuild(routeGeometryKey([olat,olon],[dlat,dlon]),
             r.geometry.coordinates.map(c=>[c[1],c[0]]),km,"osrm");
-          fitRouteOnMap(true,{pitch:0,bearing:0});
+          fitRouteOnMap(true,{pitch:0});
           fetchPois();
           toast(
             `Rota traçada: ${fmtNum(km, 1)} km (~${fmtNum(hrs, 1)}h) aplicada aos cálculos.`,
@@ -6179,6 +6343,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           <p id="pt13-wake-status" aria-live="polite" style="font-weight:700">${active?"🔆 Tela acesa durante a viagem. Mantenha o celular no carregador — GPS + tela gastam bateria.":"🔌 Ao ativar o GPS, a tela fica acesa (Wake Lock). Mantenha o celular no carregador."}</p>
         </div>
         <div class="card" id="route-intel-driver-card"><h3 style="margin-top:0">🧭 Na sua rota — apoio, polícia, diesel, oficina e descanso</h3>
+          <div class="row" style="margin:0 0 8px">${routePointsButtonHtml()}</div>
           <div class="map-canvas-wrap"><div id="map" style="height:52vh;min-height:380px"></div><div class="map-ai-banner" id="map-ai-banner" aria-live="polite">🤖 IA da rota: analisando…</div>${mapLegendHtml()}</div>
           <div id="route-intel-driver" style="margin-top:12px"><p style="font-weight:700">⏳ Buscando pontos reais OpenStreetMap ao longo da rota…</p></div>
           <div class="row" style="margin-top:10px"><button class="secondary" onclick="fetchPois()">Atualizar pontos da rota</button></div>
