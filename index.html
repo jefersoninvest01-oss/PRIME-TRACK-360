@@ -7,7 +7,9 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="PrimeTrack Motorista" />
-    <link rel="manifest" href='data:application/manifest+json,{"name":"PrimeTrack 360 Motorista","short_name":"PrimeTrack","start_url":"./?module=13","display":"standalone","background_color":"%2305070d","theme_color":"%2305070d"}' />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
     <title>PrimeTrack 360 — Control Tower</title>
     <link rel="canonical" href="https://prime-track-360.vercel.app/" />
     <link
@@ -998,6 +1000,7 @@
       <div><h1 id="pt-login-title">PrimeTrack 360</h1><small>Executive Control Tower</small></div>
     </div>
     <p class="pt-login-sub">Entre com sua conta para acessar a torre de controle da sua operação — ou explore primeiro na demonstração, sem cadastro.</p>
+    <p class="pt-login-sub" style="border:1px solid rgba(34,255,154,.55);border-radius:14px;padding:12px 14px;background:rgba(6,78,59,.35)"><strong style="color:#6ee7b7">🎁 30 dias grátis, sem cartão.</strong><br>Crie sua conta e teste o plano <strong>Profissional completo</strong> por 30 dias (GPS do motorista, rota segura, cargas de retorno, DRE, ANTT e checklist). Depois, só continua se quiser: R$ 297 / R$ 597 / R$ 1.197 por 30 dias, preço público. Um teste por empresa.</p>
     <div class="pt-login-tabs" role="tablist" aria-label="Entrar ou criar conta">
       <button type="button" id="pt-tab-login" class="active" role="tab" aria-selected="true">Entrar</button>
       <button type="button" id="pt-tab-register" role="tab" aria-selected="false">Criar conta</button>
@@ -1063,6 +1066,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         </div>
 
         <div class="row" style="margin: 0">
+          <button class="secondary" onclick="ptOpenFeedback()">💬 Feedback</button>
           <button class="secondary" onclick="exportBackup()">
             Exportar JSON
           </button>
@@ -1710,6 +1714,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const a=window.PT_PLAN_ACCESS;
         if(a.mode==="demo") return "Demonstração: todos os módulos visíveis como vitrine.";
         if(a.mode==="checking") return "Conferindo seu plano…";
+        if(a.mode==="trial"){
+          const d=a.expiresAt?new Date(a.expiresAt).toLocaleDateString("pt-BR"):"";
+          return "🎁 Teste grátis Profissional ativo — faltam "+ptTrialDaysLeft(a)+" dia(s)"+(d?" (até "+d+")":"")+". Sem cartão.";
+        }
+        if(a.trialExpired) return "Seu teste grátis de 30 dias terminou. Escolha um plano para continuar: R$ 297 / R$ 597 / R$ 1.197 por 30 dias.";
         if(a.mode==="active"&&a.plan){
           const d=a.expiresAt?new Date(a.expiresAt).toLocaleDateString("pt-BR"):"";
           return "Plano "+(PT_PLAN_NAMES[a.plan]||a.plan)+" ativo"+(d?" até "+d:"")+" (30 dias).";
@@ -1717,11 +1726,125 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         if(a.mode==="error") return "Não consegui confirmar seu plano agora. Toque em atualizar ou fale com o suporte.";
         return "Sem plano ativo nesta conta. Ative um plano para liberar os módulos.";
       }
+      // ===== Teste gratis 30 dias + feedback (Jeffer, 25/12/2026) =====
+      // Conta logada sem plano pago ganha 1 teste Profissional completo
+      // de 30 dias, sem cartao. Registro idempotente por empresa no
+      // Appwrite (audit_log entity=trial_start, ID deterministico):
+      // apagar o navegador nao renova. Demo continua vitrine.
+      const PT_TRIAL_KEY="pt360_trial_v1", PT_FEEDBACK_KEY="pt360_feedback_v1", PT_FEEDBACK_QUEUE="pt360_feedback_queue_v1";
+      function ptTrialDaysLeft(a){
+        const end=a?.expiresAt?new Date(a.expiresAt).getTime():0;
+        return Math.max(0,Math.ceil((end-Date.now())/86400000));
+      }
+      function ptTrialLocal(){ try{return JSON.parse(localStorage.getItem(PT_TRIAL_KEY))||null}catch(e){return null} }
+      function ptTrialSave(t){ try{localStorage.setItem(PT_TRIAL_KEY,JSON.stringify(t))}catch(e){} }
+      async function ptEnsureTrial(email){
+        const now=new Date(), end=new Date(now.getTime()+30*86400000);
+        let trial=null, source="local";
+        if(window.PT_APPWRITE?.getOrStartTrial){
+          try{
+            const r=await window.PT_APPWRITE.getOrStartTrial({startAt:now.toISOString(),endAt:end.toISOString()});
+            if(r?.trial?.endAt){ trial={company_id:r.company_id,email:email||null,plan:"profissional",
+              startAt:r.trial.startAt||now.toISOString(),endAt:r.trial.endAt}; source=r.created?"appwrite-novo":"appwrite-existente"; }
+          }catch(e){ /* offline/Appwrite fora: usa cache local honesto */ }
+        }
+        if(!trial){
+          const local=ptTrialLocal();
+          if(local&&local.endAt&&(local.email===email||!local.email)){ trial=local; source="cache-local"; }
+          else { trial={company_id:null,email:email||null,plan:"profissional",startAt:now.toISOString(),endAt:end.toISOString()}; }
+        }
+        ptTrialSave(trial);
+        const active=new Date(trial.endAt).getTime()>Date.now();
+        return {trial,source,active};
+      }
+      window.ptEnsureTrial=ptEnsureTrial;
+      function ptRenderTrialBanner(){
+        let b=document.getElementById("pt-trial-banner");
+        const main=document.querySelector("main"); if(!main) return;
+        if(!b){ b=document.createElement("div"); b.id="pt-trial-banner"; b.setAttribute("aria-live","polite");
+          const content=document.getElementById("app-content");
+          if(content) main.insertBefore(b,content); else main.appendChild(b); }
+        const a=window.PT_PLAN_ACCESS;
+        const btn='<button type="button" class="secondary" onclick="ptOpenFeedback()">💬 Dar feedback</button>';
+        if(a.mode==="trial"){
+          b.style.cssText="margin:0 0 14px;padding:13px 16px;border-radius:16px;border:1px solid rgba(34,255,154,.6);background:linear-gradient(90deg,rgba(6,78,59,.55),rgba(8,145,178,.35));color:#ecfdf5;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+          b.innerHTML="<span><strong>🎁 Teste grátis Profissional:</strong> faltam <strong>"+ptTrialDaysLeft(a)+" dia(s)</strong> (até "+new Date(a.expiresAt).toLocaleDateString("pt-BR")+"). Sem cartão — conte pra gente o que achou.</span>"+btn;
+        }else if(a.trialExpired){
+          b.style.cssText="margin:0 0 14px;padding:13px 16px;border-radius:16px;border:1px solid rgba(251,191,36,.65);background:rgba(120,53,15,.45);color:#fffbeb;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+          b.innerHTML="<span><strong>Teste grátis encerrado.</strong> Continue com R$ 297 / R$ 597 / R$ 1.197 por 30 dias.</span><span style=\"display:flex;gap:8px;flex-wrap:wrap\"><button type=\"button\" class=\"action\" onclick=\"selectModule(14)\">Ver planos</button>"+btn+"</span>";
+        }else if(a.mode==="demo"){
+          b.style.cssText="margin:0 0 14px;padding:13px 16px;border-radius:16px;border:1px solid rgba(34,211,238,.5);background:rgba(8,47,73,.5);color:#ecfeff;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+          b.innerHTML="<span><strong>🎁 Gostou da demonstração?</strong> Crie sua conta e teste o Profissional completo por <strong>30 dias grátis, sem cartão</strong>.</span>"+btn;
+        }else{ b.style.display="none"; b.innerHTML=""; return; }
+        b.style.display="flex";
+      }
+      window.ptRenderTrialBanner=ptRenderTrialBanner;
+      // Feedback da empresa: nota + gostou + falta + bug.
+      function ptFeedbackQueue(){ try{return JSON.parse(localStorage.getItem(PT_FEEDBACK_QUEUE))||[]}catch(e){return[]} }
+      function ptFeedbackQueueSave(q){ try{localStorage.setItem(PT_FEEDBACK_QUEUE,JSON.stringify(q.slice(-50)))}catch(e){} }
+      async function ptFlushFeedback(){
+        let entry=null; try{entry=sessionStorage.getItem("pt360_entry")}catch(e){}
+        if(!entry||!entry.startsWith("appwrite:")||!window.PT_APPWRITE?.recordFeedback) return 0;
+        const q=ptFeedbackQueue(); if(!q.length) return 0;
+        const rest=[]; let sent=0;
+        for(const fb of q){ try{await window.PT_APPWRITE.recordFeedback(fb);sent++}catch(e){rest.push(fb)} }
+        ptFeedbackQueueSave(rest); return sent;
+      }
+      window.ptFlushFeedback=ptFlushFeedback;
+      async function ptSubmitFeedback(fb){
+        const item={rating:Number(fb.rating)||0,liked:String(fb.liked||"").slice(0,1000),
+          missing:String(fb.missing||"").slice(0,1000),bug:String(fb.bug||"").slice(0,1000),
+          module:state?.activeModule||null,at:new Date().toISOString()};
+        if(item.rating<1||item.rating>5) throw new Error("Escolha uma nota de 1 a 5.");
+        let all=[]; try{all=JSON.parse(localStorage.getItem(PT_FEEDBACK_KEY))||[]}catch(e){}
+        all.push(item); try{localStorage.setItem(PT_FEEDBACK_KEY,JSON.stringify(all.slice(-50)))}catch(e){}
+        let entry=null; try{entry=sessionStorage.getItem("pt360_entry")}catch(e){}
+        if(entry&&entry.startsWith("appwrite:")&&window.PT_APPWRITE?.recordFeedback){
+          try{ await window.PT_APPWRITE.recordFeedback(item); return {ok:true,synced:true}; }
+          catch(e){ const q=ptFeedbackQueue(); q.push(item); ptFeedbackQueueSave(q); return {ok:true,synced:false,queued:true}; }
+        }
+        const q=ptFeedbackQueue(); q.push(item); ptFeedbackQueueSave(q);
+        return {ok:true,synced:false,queued:true,demo:entry==="demo"};
+      }
+      window.ptSubmitFeedback=ptSubmitFeedback;
+      function ptOpenFeedback(){
+        let m=document.getElementById("pt-feedback-modal");
+        if(!m){
+          m=document.createElement("div"); m.id="pt-feedback-modal";
+          m.style.cssText="position:fixed;inset:0;z-index:21000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.72)";
+          m.innerHTML='<form id="pt-feedback-form" style="width:min(520px,100%);max-height:92vh;overflow:auto;background:linear-gradient(160deg,#343943,#09090b);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:22px;padding:24px">'
+            +'<h3 style="margin:0 0 6px">💬 Dar feedback</h3><p class="muted" style="margin:0 0 14px">Você gostou? Falta algo? Achou bug? Isso vai direto para a Soluções Digitais Dev1 melhorar o PrimeTrack.</p>'
+            +'<label style="display:block;margin-bottom:12px">Nota (1 a 5) *<select id="pt-fb-rating" required style="width:100%;margin-top:6px;padding:12px;border-radius:12px"><option value="">Escolha…</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>'
+            +'<label style="display:block;margin-bottom:12px">O que você gostou?<textarea id="pt-fb-liked" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<label style="display:block;margin-bottom:12px">O que falta / precisa melhorar?<textarea id="pt-fb-missing" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<label style="display:block;margin-bottom:12px">Bug / erro que encontrou<textarea id="pt-fb-bug" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<p id="pt-fb-status" aria-live="polite" style="min-height:1.4em"></p>'
+            +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" id="pt-fb-cancel">Cancelar</button><button type="submit" class="action">Enviar feedback</button></div></form>';
+          document.body.appendChild(m);
+          m.addEventListener("click",e=>{if(e.target===m)m.style.display="none"});
+          m.querySelector("#pt-fb-cancel").onclick=()=>{m.style.display="none"};
+          m.querySelector("#pt-feedback-form").onsubmit=async e=>{
+            e.preventDefault();
+            const st=m.querySelector("#pt-fb-status"); st.textContent="Enviando…";
+            try{
+              const r=await ptSubmitFeedback({rating:m.querySelector("#pt-fb-rating").value,
+                liked:m.querySelector("#pt-fb-liked").value,missing:m.querySelector("#pt-fb-missing").value,
+                bug:m.querySelector("#pt-fb-bug").value});
+              st.textContent=r.synced?"✅ Feedback enviado. Obrigado!":"✅ Feedback guardado — envia sozinho quando você estiver logado e com internet.";
+              if(window.toast)toast(st.textContent);
+              setTimeout(()=>{m.style.display="none";e.target.reset();st.textContent=""},1400);
+            }catch(err){ st.textContent="⚠️ "+(err.message||"Não consegui enviar. Tente de novo."); }
+          };
+        }
+        m.style.display="flex";
+      }
+      window.ptOpenFeedback=ptOpenFeedback;
       function ptSetPlanAccess(access){
         window.PT_PLAN_ACCESS = access;
         try{document.body.dataset.ptPlan = access.mode==="demo"?"demo":(access.plan||"none")}catch(e){}
         const el=document.getElementById("pt-plan-status");
         if(el) el.textContent = ptPlanStatusText();
+        try{ptRenderTrialBanner()}catch(e){}
         if(typeof renderNav==="function") renderNav();
         if(typeof renderView==="function") renderView();
       }
@@ -1737,14 +1860,29 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           const data = await r.json().catch(()=>({}));
           if(r.ok&&data.active&&data.plan){
             ptSetPlanAccess({mode:"active",plan:data.plan,modules:data.modules||PT_PLAN_MODULES[data.plan]||[14],expiresAt:data.expires_at,checked:true});
-          }else if(r.ok){
-            ptSetPlanAccess({mode:"none",plan:null,modules:[14],expiresAt:null,checked:true});
+          }else{
+            // Sem plano pago: teste gratis de 30 dias (1x por empresa).
+            const email=entry.slice(9);
+            const t=await ptEnsureTrial(email);
+            if(t.active){
+              ptSetPlanAccess({mode:"trial",plan:"profissional",trial:true,trialSource:t.source,
+                modules:PT_PLAN_MODULES.profissional,expiresAt:t.trial.endAt,trialStartAt:t.trial.startAt,checked:true});
+            }else{
+              ptSetPlanAccess({mode:"none",plan:null,trialExpired:true,modules:[14],expiresAt:t.trial.endAt,checked:true});
+            }
+          }
+        }catch(e){
+          // Plano nao confirmado (offline/servidor): nao trava quem esta
+          // no teste ja registrado; sem registro, erro honesto.
+          const local=ptTrialLocal();
+          if(local&&new Date(local.endAt).getTime()>Date.now()){
+            ptSetPlanAccess({mode:"trial",plan:"profissional",trial:true,trialSource:"cache-local",
+              modules:PT_PLAN_MODULES.profissional,expiresAt:local.endAt,trialStartAt:local.startAt,checked:true});
           }else{
             ptSetPlanAccess({mode:"error",plan:null,modules:[14],expiresAt:null,checked:true});
           }
-        }catch(e){
-          ptSetPlanAccess({mode:"error",plan:null,modules:[14],expiresAt:null,checked:true});
         }
+        try{await ptFlushFeedback()}catch(e){}
         return window.PT_PLAN_ACCESS;
       }
       window.ptRefreshPlanAccess = ptRefreshPlanAccess;
@@ -1756,7 +1894,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           <div style="font-size:2.4rem">🔒</div>
           <h3>${cur?esc(cur.label):"Módulo "+id} — plano ${PT_PLAN_NAMES[req]}</h3>
           <p class="muted" style="max-width:560px;margin:10px auto;line-height:1.6">${esc(ptPlanStatusText())}<br>
-          Este módulo faz parte do plano <b>${PT_PLAN_NAMES[req]}</b> (30 dias, pagamento único no Mercado Pago, sem recorrência automática).
+          Este módulo faz parte do plano <b>${PT_PLAN_NAMES[req]}</b> (30 dias, pagamento único no Mercado Pago, sem recorrência automática). Conta nova tem <b>30 dias grátis do Profissional, sem cartão</b> — se o seu teste já terminou, escolha um plano para continuar.
           Depois da aprovação, a liberação é automática nesta conta e você recebe a confirmação por e-mail com a data de vencimento.</p>
           <div class="row" style="justify-content:center;margin-top:16px">
             <button class="action" onclick="selectModule(14)">Ver planos e ativar</button>
@@ -2043,6 +2181,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           <ul class="plan-feats">${p.feats.map(f=>`<li>${f}</li>`).join("")}${(p.no||[]).map(f=>`<li class="no">${f}</li>`).join("")}</ul>
           <button class="plan-cta ${p.ghost?"ghost":""}" onclick="checkoutPlan('${p.code}','${p.name}',this)">${p.cta||"Quero o "+p.name} →</button></article>`;
         el.innerHTML=`
+        <div class="card" style="border:1px solid rgba(34,255,154,.6);background:linear-gradient(90deg,rgba(6,78,59,.45),rgba(8,145,178,.25))">
+          <h3 style="margin-top:0">🎁 30 dias grátis, sem cartão</h3>
+          <p style="line-height:1.6">Crie sua conta e o <strong>plano Profissional completo</strong> libera automaticamente por <strong>30 dias</strong>: torre e mapa, GPS real do motorista, rota segura com IA, cargas de retorno, DRE, piso ANTT, checklist, jornada e manutenção. Sem cartão, sem cobrança automática. Um teste por empresa. Quando terminar, você só continua se quiser, pelo preço público abaixo — e conta pra gente no feedback o que gostou e o que falta.</p>
+          <p class="muted" id="pt-trial-status-plans">${esc(ptPlanStatusText())}</p>
+          <div class="row"><button class="action" onclick="ptOpenFeedback()">💬 Dar feedback do teste</button></div>
+        </div>
         <div class="disclaimer"><strong>Preço claro, sem letra miúda.</strong> Você escolhe o plano pelo tamanho da sua operação. Clique no plano e pague no checkout seguro do Mercado Pago (pagamento único de 30 dias, sem recorrência automática). Sem taxa escondida nesta página.</div>
         <div class="plan-grid">${plans.map(card).join("")}</div><p id="plan-checkout-status" class="muted" role="status" style="text-align:center;min-height:1.4em"></p>
         <div class="card"><h3>Comparativo rápido</h3><div style="overflow:auto"><table class="compare">
@@ -2072,7 +2216,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             <li>Pontos do mapa (oficinas, PRF, hospitais, pedágios) são dados da comunidade OpenStreetMap: reais, mas podem estar incompletos — não são lista oficial.</li>
             <li>Não emitimos CT-e/MDF-e/CIOT e não substituímos rastreador homologado nem seguradora.</li>
           </ul>
-          <p class="muted">Ativação: entre com sua conta, escolha o plano acima e pague no Mercado Pago. O valor é fixo no servidor (R$ 297 / R$ 597 / R$ 1.197), o pagamento é único de <strong>30 dias</strong> e a liberação dos módulos do plano é <strong>automática nesta conta</strong> após a aprovação — o retorno do navegador sozinho não libera. Você recebe <strong>confirmação por e-mail</strong> com plano, ativação e vencimento (o e-mail depende do remetente verificado configurado; a liberação não depende dele). Sem plano ativo, a conta logada vê só esta tela de planos; a demonstração sem conta continua aberta como vitrine.</p>
+          <p class="muted">Teste grátis: conta nova logada ganha 30 dias do Profissional automaticamente, sem cartão (1x por empresa; apagar o navegador não renova). Ao vencer, os módulos travam e esta tela oferece os planos. Ativação paga: entre com sua conta, escolha o plano acima e pague no Mercado Pago. O valor é fixo no servidor (R$ 297 / R$ 597 / R$ 1.197), o pagamento é único de <strong>30 dias</strong> e a liberação dos módulos do plano é <strong>automática nesta conta</strong> após a aprovação — o retorno do navegador sozinho não libera. Você recebe <strong>confirmação por e-mail</strong> com plano, ativação e vencimento (o e-mail depende do remetente verificado configurado; a liberação não depende dele). Sem plano ativo, a conta logada vê só esta tela de planos; a demonstração sem conta continua aberta como vitrine.</p>
           <p class="muted" id="pt-plan-status-plans">${esc(ptPlanStatusText())}</p>
         </div>`;
       }
@@ -2266,6 +2410,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           realGpsMarkers.push(new maplibregl.Marker({element:pin}).setLngLat([Number(d.longitude),Number(d.latitude)]).setPopup(popup).addTo(map3D));
         });
       }
+      function pt1GpsAgeMin(d){return Math.max(0,(Date.now()-new Date(d.recorded_at||d.$createdAt).getTime())/60000)}
+      window.pt1GpsAgeMin=pt1GpsAgeMin;
       async function pt1RefreshRealGps(){
         const st=document.getElementById("pt1-real-gps-status");
         const list=document.getElementById("pt1-real-gps-list");
@@ -2273,17 +2419,20 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const entry=(()=>{try{return sessionStorage.getItem("pt360_entry")||""}catch{return""}})();
         if(entry==="demo"){st.textContent="🟠 Modo demonstração: GPS real não é consultado. Entre com sua conta para ver posições reais enviadas pelo Módulo 13.";if(list)list.innerHTML="";realGpsLatest=[];pt1RenderRealGpsMarkers();return}
         try{
-          const res=await window.PT_APPWRITE.listRecentGps(30,100);
+          const res=await window.PT_APPWRITE.listRecentGps(720,100);
           const byVehicle={};
           (res.documents||[]).forEach(d=>{const k=d.vehicle_id||d.user_id;if(!byVehicle[k])byVehicle[k]=d});
           realGpsLatest=Object.values(byVehicle);
           if(!realGpsLatest.length){
-            st.textContent="⚪ Nenhum GPS real recebido ainda (últimos 30 min). Motorista: entrar com a conta, abrir Módulo 13 (?driver=1) e tocar em Ativar GPS real.";
+            st.textContent="⚪ Nenhum GPS real recebido ainda (últimas 12 h). Motorista: entrar com a conta, abrir Módulo 13 (?driver=1) e tocar em Ativar GPS real.";
             if(list)list.innerHTML="";
           }else{
-            st.textContent="🟢 "+realGpsLatest.length+" veículo(s) com GPS real no mapa (pino verde 📍). Atualiza sozinho a cada 15s.";
+            const lost=realGpsLatest.filter(d=>pt1GpsAgeMin(d)>5);
+            st.textContent=(lost.length?"🔴 "+lost.length+" veículo(s) com SINAL PERDIDO há mais de 5 min (última posição abaixo). ":"🟢 ")
+              +realGpsLatest.length+" veículo(s) com GPS real no mapa (pino verde 📍). Atualiza sozinho a cada 15s.";
             if(list)list.innerHTML=realGpsLatest.map(d=>{const pl=pt1Payload(d);const when=new Date(d.recorded_at||d.$createdAt).toLocaleTimeString("pt-BR");
-              return `<div style="padding:8px 10px;border:1px solid #16a34a66;border-left:4px solid #16a34a;border-radius:10px;margin:6px 0"><strong>📍 ${esc(pl.plate||d.vehicle_id||"motorista")}</strong>${pl.driver?` • ${esc(pl.driver)}`:""} <span class="muted">última posição ${esc(when)} • ${d.speed==null?"velocidade —":Number(d.speed).toFixed(0)+" km/h"} • precisão ${d.accuracy==null?"—":"±"+Number(d.accuracy).toFixed(0)+" m"}</span></div>`}).join("");
+              const age=pt1GpsAgeMin(d);const isLost=age>5;
+              return `<div style="padding:8px 10px;border:1px solid ${isLost?"#ef444488":"#16a34a66"};border-left:4px solid ${isLost?"#ef4444":"#16a34a"};border-radius:10px;margin:6px 0"><strong>${isLost?"🔴 SINAL PERDIDO":"📍"} ${esc(pl.plate||d.vehicle_id||"motorista")}</strong>${pl.driver?` • ${esc(pl.driver)}`:""} <span class="muted">${isLost?"sem sinal há "+Math.floor(age)+" min • ":""}última posição ${esc(when)} (${Number(d.latitude).toFixed(5)}, ${Number(d.longitude).toFixed(5)}) • ${d.speed==null?"velocidade —":Number(d.speed).toFixed(0)+" km/h"} • precisão ${d.accuracy==null?"—":"±"+Number(d.accuracy).toFixed(0)+" m"}</span>${isLost?'<br><span class="muted">Verifique: celular ligado, no carregador, tela aberta, internet e GPS ativado no módulo 13.</span>':""}</div>`}).join("");
           }
           pt1RenderRealGpsMarkers();
         }catch(err){
@@ -5466,13 +5615,54 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         if(st)st.textContent=msg; toast("Dados de localização excluídos."); renderView();
         const st2=document.getElementById("pt13-lgpd-status"); if(st2)st2.textContent=msg;
       }
+      // ===== PWA motorista: instalar sem loja, tela acesa, reconexao =====
+      let ptInstallPrompt=null;
+      window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();ptInstallPrompt=e;
+        const b=document.getElementById("pt-install-btn");if(b)b.style.display="inline-block";});
+      window.addEventListener("appinstalled",()=>{ptInstallPrompt=null;
+        const st=document.getElementById("pt-install-status");if(st)st.textContent="✅ PrimeTrack instalado neste celular. Abra pelo ícone na tela inicial.";
+        const b=document.getElementById("pt-install-btn");if(b)b.style.display="none";});
+      function ptIsStandalone(){return window.matchMedia?.("(display-mode: standalone)").matches||window.navigator.standalone===true}
+      async function ptInstallApp(){
+        const st=document.getElementById("pt-install-status");
+        if(ptIsStandalone()){if(st)st.textContent="✅ Já está instalado/aberto como aplicativo neste celular.";return}
+        if(ptInstallPrompt){ptInstallPrompt.prompt();const r=await ptInstallPrompt.userChoice.catch(()=>null);
+          if(st)st.textContent=r?.outcome==="accepted"?"✅ Instalando… o ícone vai para a tela inicial.":"Instalação cancelada. Você pode instalar depois pelo menu do navegador.";
+          ptInstallPrompt=null;return}
+        const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+        if(st)st.textContent=ios
+          ?"📱 iPhone: toque em Compartilhar (quadrado com seta) → Adicionar à Tela de Início → Adicionar."
+          :"📱 Android: toque no menu ⋮ do Chrome → Instalar aplicativo / Adicionar à tela inicial. Se não aparecer, recarregue a página com internet.";
+      }
+      window.ptInstallApp=ptInstallApp;
+      if("serviceWorker" in navigator&&window.isSecureContext){
+        window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
+      }
+      async function pt13WakeAcquire(){
+        const st=document.getElementById("pt13-wake-status");
+        if(!("wakeLock" in navigator)){if(st)st.textContent="🟠 Este navegador não mantém a tela acesa sozinho — deixe a tela aberta e o celular no carregador.";return false}
+        try{pt13Wake=await navigator.wakeLock.request("screen");
+          if(st)st.textContent="🔆 Tela acesa durante a viagem (Wake Lock ativo). Mantenha o celular no carregador — GPS + tela gastam bateria.";
+          pt13Wake.addEventListener?.("release",()=>{const e=document.getElementById("pt13-wake-status");
+            if(e&&pt13Watch!=null)e.textContent="🟠 Tela pode apagar — toque na tela para reativar. Celular no carregador."});
+          return true;
+        }catch(e){if(st)st.textContent="🟠 Não consegui manter a tela acesa agora — deixe a tela aberta e o celular no carregador.";return false}
+      }
+      window.pt13WakeAcquire=pt13WakeAcquire;
+      document.addEventListener("visibilitychange",()=>{
+        if(document.visibilityState==="visible"&&pt13Watch!=null){pt13WakeAcquire();pt13FlushQueue()}
+      });
+      window.addEventListener("offline",()=>pt13SendStatus("🟠 Sem internet — GPS continua neste aparelho e entra na fila ("+pt13Queue().length+"). Envia sozinho quando voltar."));
+      window.addEventListener("online",()=>{pt13SendStatus("🟢 Internet voltou — reenviando fila à central…");pt13FlushQueue();
+        if(typeof ptFlushFeedback==="function")ptFlushFeedback();});
+      setInterval(()=>{if(pt13Queue().length&&navigator.onLine)pt13FlushQueue()},30000);
       async function pt13Start(){
         const st=document.getElementById("pt13-status");
         if(!(await pt13GiveConsent())){if(st)st.textContent="⚪ GPS não ativado: falta o seu consentimento de localização (LGPD) abaixo.";return}
         if(!("geolocation"in navigator)){if(st)st.textContent="🔴 Este navegador não tem GPS (Geolocation).";return}
         if(!window.isSecureContext){if(st)st.textContent="🔴 GPS exige HTTPS (ou localhost). Abra pelo link oficial do site.";return}
         if(st)st.textContent="⏳ Pedindo permissão de localização… toque em Permitir.";
-        try{pt13Wake=await navigator.wakeLock?.request("screen")}catch{}
+        await pt13WakeAcquire();
         pt13Watch=navigator.geolocation.watchPosition(pos=>{
           const c=pos.coords;let speedKmh=(c.speed!=null&&c.speed>=0)?c.speed*3.6:null;
           if(speedKmh==null&&pt13Last){const dt=(pos.timestamp-pt13Last.at)/1000;
@@ -5539,6 +5729,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             <button class="secondary" onclick="pt13Notify()">${cfg.notify?"🔔 Notificações ativas":"🔔 Ativar notificações"}</button>
             <a id="pt13-maplink" class="secondary" style="display:none;padding:10px 14px;border-radius:12px;text-decoration:none" target="_blank" rel="noopener">Ver minha posição no mapa ↗</a>
           </div>
+        </div>
+        <div class="card" id="pt-install-card"><h3 style="margin-top:0">📱 Instalar no celular (sem loja, sem app)</h3>
+          <p class="muted">Instale o PrimeTrack na tela inicial: abre direto no modo motorista, em tela cheia, e o app shell abre mesmo sem internet (GPS entra na fila e envia quando voltar).</p>
+          <div class="row"><button class="action" id="pt-install-btn" onclick="ptInstallApp()">📲 Instalar no celular</button></div>
+          <p id="pt-install-status" aria-live="polite" style="font-weight:700">${ptIsStandalone()?"✅ Já está instalado/aberto como aplicativo neste celular.":""}</p>
+          <p id="pt13-wake-status" aria-live="polite" style="font-weight:700">${active?"🔆 Tela acesa durante a viagem. Mantenha o celular no carregador — GPS + tela gastam bateria.":"🔌 Ao ativar o GPS, a tela fica acesa (Wake Lock). Mantenha o celular no carregador."}</p>
         </div>
         <div class="card" id="route-intel-driver-card"><h3 style="margin-top:0">🧭 Na sua rota — apoio, polícia, diesel, oficina e descanso</h3>
           <div class="map-canvas-wrap"><div id="map" style="height:52vh;min-height:380px"></div><div class="map-ai-banner" id="map-ai-banner" aria-live="polite">🤖 IA da rota: analisando…</div>${mapLegendHtml()}</div>
@@ -6645,6 +6841,57 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             return out;
           },
 
+          async getOrStartTrial(trial) {
+            // 1 teste por empresa: ID deterministico em audit_log.
+            // Apagar o navegador nao renova: se o documento existe,
+            // vale a data original gravada no Appwrite.
+            const idn = await this.identity();
+            const colId = idn.cfg.collections?.audit_log;
+            const docId = this.docIdFor(idn.company_id, "trial_start");
+            try {
+              const existing = await this.databases.getDocument(idn.cfg.databaseId, colId, docId);
+              let pl = {}; try { pl = JSON.parse(existing.payload || "{}"); } catch {}
+              return { created: false, company_id: idn.company_id, trial: pl };
+            } catch (err) {
+              if (err?.code !== 404 && !/not found/i.test(String(err?.message || ""))) throw err;
+            }
+            const data = {
+              tenant_id: idn.company_id.slice(0, 64),
+              user_id: idn.user.$id,
+              role: idn.role,
+              entity: "trial_start",
+              payload: JSON.stringify({ type: "trial_start", plan: "profissional", days: 30,
+                startAt: trial.startAt, endAt: trial.endAt, email: idn.user.email || null }).slice(0, 4000),
+              queued_at: trial.startAt,
+            };
+            try {
+              await this.databases.createDocument(idn.cfg.databaseId, colId, docId, data,
+                this.entityPerms(idn.user, idn.company_id));
+            } catch (err) {
+              // Corrida: outro aparelho criou primeiro. Le o original.
+              const existing = await this.databases.getDocument(idn.cfg.databaseId, colId, docId);
+              let pl = {}; try { pl = JSON.parse(existing.payload || "{}"); } catch {}
+              return { created: false, company_id: idn.company_id, trial: pl };
+            }
+            return { created: true, company_id: idn.company_id,
+              trial: { startAt: trial.startAt, endAt: trial.endAt, plan: "profissional", days: 30 } };
+          },
+
+          async recordFeedback(feedback) {
+            const idn = await this.identity();
+            const Appwrite = window.Appwrite;
+            const colId = idn.cfg.collections?.audit_log;
+            return this.databases.createDocument(idn.cfg.databaseId, colId, Appwrite.ID.unique(), {
+              tenant_id: idn.company_id.slice(0, 64),
+              user_id: idn.user.$id,
+              role: idn.role,
+              entity: "feedback",
+              payload: JSON.stringify({ type: "feedback", ...feedback,
+                email: idn.user.email || null }).slice(0, 4000),
+              queued_at: feedback.at || new Date().toISOString(),
+            }, this.entityPerms(idn.user, idn.company_id).slice(0, 3));
+          },
+
           async recordConsent(consent) {
             const idn = await this.identity();
             const Appwrite = window.Appwrite;
@@ -7092,12 +7339,15 @@ const KB=[
 {id:8,p:["manutencao","revisao","odometro","vencimento","documento do caminhao","pneu"],k:"manutencao revisao odometro vencimento pneu placa componente",t:"Módulo 8 — Manutenção & Documentação: odômetro, vida útil de componentes e vencimentos legais por placa, para não parar na estrada nem levar multa por documento vencido."},
 {id:10,p:["whatsapp","copiloto","resumo para o cliente","mandar mensagem","avisar cliente"],k:"whatsapp copiloto resumo mensagem cliente disparo avisar",t:"Módulo 10 — Copiloto & WhatsApp: monta o resumo da frota/veículo/cotação e abre o WhatsApp em 1 clique. Confira o número e o texto antes de enviar — quem envia é você."},
 {id:14,p:["plano","preco","quanto custa","mensalidade","essencial","profissional","enterprise","assinar","ativar plano"],k:"plano preco valor mensalidade essencial profissional enterprise assinatura custo",t:"Planos (módulo 14): Essencial R$ 297 (até 10 veículos: mapa, radar, DRE, diesel, ANTT, WMS), Profissional R$ 597 (até 40: + GPS real, alertas, checklist, jornada, manutenção, fiscal, WhatsApp, até 5 usuários), Enterprise R$ 1.197 (usuários ilimitados, implantação, treinamento, SLA/auditoria, suporte prioritário). Pagamento único de 30 dias via Mercado Pago, preço fixo no servidor, sem recorrência automática. Logado sem plano: só o módulo 14 abre; demonstração mostra tudo como vitrine."},
+{id:14,p:["30 dias gratis","teste gratis","gratis","sem cartao","periodo de teste","testar de graca","trial"],k:"gratis teste trial cartao 30 dias experimentar",t:"Teste grátis: crie sua conta (tela inicial, Criar conta) e o plano Profissional completo libera automaticamente por 30 dias, sem cartão e sem cobrança automática — GPS do motorista, rota segura, cargas de retorno, DRE, ANTT, checklist, jornada. Um teste por empresa (apagar o navegador não renova). O banner no topo mostra os dias restantes. Ao vencer, os módulos travam e o módulo 14 oferece continuar por R$ 297 / R$ 597 / R$ 1.197 (30 dias). Demonstração sem conta é só vitrine."},
+{id:14,p:["feedback","dar opiniao","sugestao","reclamar","achei um bug","reportar bug","o que falta"],k:"feedback opiniao sugestao bug falta gostou avaliar nota",t:"Feedback: toque no botão 💬 Feedback (topo da tela, banner do teste ou módulo 14), dê a nota de 1 a 5 e conte o que gostou, o que falta e qualquer bug. Logado, vai para a Soluções Digitais Dev1; sem internet, fica na fila e envia sozinho depois. É assim que a gente sabe se você gostou e o que melhorar."},
 {id:14,p:["paguei","pagamento nao liberou","nao ativou","checkout","mercado pago","confirmacao por email"],k:"pagamento paguei liberou ativou checkout email confirmacao vencimento",t:"Pagou e não liberou? 1) entre com o mesmo e-mail da compra; 2) na lateral toque em Atualizar plano; 3) aguarde alguns minutos — a liberação é automática após o Mercado Pago aprovar (webhook assinado, sem duplicar). A confirmação por e-mail depende do domínio de envio verificado; se não chegar, o plano liberado na tela vale. Não liberou mesmo assim: suporte solucoesdigitaisdev1@gmail.com com o comprovante."},
 {id:12,p:["login","entrar","criar conta","cadastro","senha","sair","trocar de conta","esqueci"],k:"login entrar conta senha cadastro registrar sair acesso demonstracao demo",t:"Login: tela inicial com Entrar / Criar conta (e-mail+senha, mínimo 8 caracteres) ou Entrar como demonstração (vitrine, dados só neste navegador). A sessão é recuperada ao recarregar; Sair/trocar de conta fica na lateral. Senha nunca é salva na página. Esqueceu a senha ou travou: suporte solucoesdigitaisdev1@gmail.com."},
 {id:12,p:["sincroniza","sincronizacao","outro aparelho","perdi os dados","limpei o navegador","multiusuario","outra empresa","equipe","operador e motorista"],k:"sincroniza sincronizacao aparelho dados empresa equipe usuario operador cache",t:"Dados/sincronização: logado, frota, viagens e checklist vão para o Appwrite da sua empresa (coleções fleet/trips/checklists) e voltam em outro aparelho com a mesma conta — limpar o navegador não apaga. O navegador guarda cache offline e reenvia ao voltar a internet. Cada empresa é isolada (company_id): operador vê a empresa, motorista vê só o dele, e trocar de conta no mesmo aparelho não mistura dados. Demonstração é só local."},
 {id:1,p:["backup","exportar","importar","pdf","imprimir","resetar"],k:"backup exportar importar json pdf imprimir resetar salvar",t:"No topo: Exportar JSON faz backup, Restaurar JSON recupera, Gerar PDF imprime e Resetar Padrão volta aos dados de exemplo. Logado, a fonte principal é o Appwrite da empresa; o JSON é sua cópia de segurança."},
 {id:1,p:["sla","auditoria","eta","geocerca","alerta de atraso"],k:"sla auditoria eta geocerca atraso fase alerta",t:"Abaixo dos módulos: Fase 2 (Alertas SLA & Auditoria, com CSV) e Fase 3 (Cercas Eletrônicas & ETA Dinâmico). Painéis SLA/ETA são do plano Enterprise (na demonstração, vitrine)."},
 {id:1,p:["tour","perdido","comecar","onde clico","primeiro","ajuda"],k:"tour perdido comecar ajuda inicio primeiro",t:"Comece pelo tour guiado (atalho ▶ Refazer tour aqui embaixo). Roteiro rápido: mapa (1) → DRE/lucro (11) → piso ANTT (7) e jornada (9) antes de aceitar → checklist (12) → GPS do motorista (13). Pergunte em português simples que eu abro o módulo certo."},
+{id:13,p:["instalar","instalar no celular","baixar aplicativo","tem aplicativo","app do motorista","tela inicial","pwa","sinal perdido","parou de enviar"],k:"instalar aplicativo app celular tela inicial pwa sinal perdido carregador",t:"Sem loja e sem baixar app: no módulo 13 toque em Instalar no celular (Android: menu do Chrome, Instalar aplicativo; iPhone: Compartilhar, Adicionar à Tela de Início). Abre direto no modo motorista e o app abre mesmo sem internet — GPS entra na fila e envia quando voltar. Ao ativar o GPS a tela fica acesa; mantenha o celular no carregador. Se o GPS parar por mais de 5 min, a torre mostra SINAL PERDIDO com última posição e horário."},
 {id:13,p:["velocidade","excesso","limite de velocidade","alerta de velocidade"],k:"velocidade excesso limite alerta km",t:"Velocidade real e alertas: módulo 13, com GPS ativado. O limite padrão é 90 km/h (configurável na tela) e o alerta dispara ao passar dele, com registro no histórico. Também alerta cerca eletrônica (padrão 500 m) e desvio de rota (padrão 5 km)."},
 {id:1,p:["simulado","de verdade","real ou demonstracao","frota simulada"],k:"simulado verdade real demonstracao ficticio",t:"O que é real e o que é demonstração: mapa/pontos OpenStreetMap são reais; GPS do módulo 13 é o aparelho de verdade (com consentimento); login, sincronização por empresa e checkout são reais. A frota ▲ do mapa e o bloqueio são simulados e rotulados. Cálculos (DRE/ANTT/fiscal/jornada) são estimativas de planejamento."}
 ];
@@ -7122,7 +7372,7 @@ function answer(q){add(q,"user");const ri=routeIntent(q);
 document.getElementById("pt360-fab").onclick=()=>{panel.classList.toggle("open");if(panel.classList.contains("open")&&!msgs.children.length)add(isDriver?"Olá, motorista! Eu te ajudo em tudo: checklist, ativar GPS, jornada/pausa, hospital na rota e seus dados. Toque em um atalho ou pergunte. Emergência: SAMU 192, Bombeiros 193, PRF 191.":"Olá! Eu sou o assistente do PrimeTrack 360, conectado aos 14 módulos e ao motorista (GPS/checklist/jornada). Pergunte qualquer coisa ou toque em um atalho. Também posso refazer o tour guiado.","bot")};
 document.getElementById("pt360-form").onsubmit=e=>{e.preventDefault();const i=document.getElementById("pt360-input");if(i.value.trim()){answer(i.value.trim());i.value=""}};
 const isDriver=new URLSearchParams(location.search).has("driver");
-const chips=isDriver?[["▶ Refazer tour",null],["🚛 Sou motorista, e agora?","sou motorista o que faco"],["📍 Ativar GPS","como funciona o gps"],["✅ Checklist pré-saída","checklist pre saida"],["⏰ Jornada e pausa","jornada descanso pausa"],["🏥 Hospital/emergência","hospital emergencia samu"],["⛽ Posto/diesel perto","onde tem posto diesel perto"],["🛏 Apoio/descanso","ponto de apoio descanso"],["👮 Polícia perto","policia prf perto"],["⚠️ Perigo na rota","perigo acidente roubo na rota"],["🔒 Meus dados (LGPD)","lgpd excluir dados"]]:[["▶ Refazer tour",null],["📍 GPS do motorista","como funciona o gps"],["🏥 Hospital na rota","hospital clinica rota"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🔄 Sincronização/empresa","sincronizacao outro aparelho"],["🧭 Apoio/polícia na rota","policia prf perto"],["💎 Planos e preços","plano preco ativar"]];
+const chips=isDriver?[["▶ Refazer tour",null],["🚛 Sou motorista, e agora?","sou motorista o que faco"],["📍 Ativar GPS","como funciona o gps"],["✅ Checklist pré-saída","checklist pre saida"],["⏰ Jornada e pausa","jornada descanso pausa"],["🏥 Hospital/emergência","hospital emergencia samu"],["⛽ Posto/diesel perto","onde tem posto diesel perto"],["🛏 Apoio/descanso","ponto de apoio descanso"],["👮 Polícia perto","policia prf perto"],["⚠️ Perigo na rota","perigo acidente roubo na rota"],["🔒 Meus dados (LGPD)","lgpd excluir dados"]]:[["▶ Refazer tour",null],["📍 GPS do motorista","como funciona o gps"],["🏥 Hospital na rota","hospital clinica rota"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🔄 Sincronização/empresa","sincronizacao outro aparelho"],["🧭 Apoio/polícia na rota","policia prf perto"],["💎 Planos e preços","plano preco ativar"],["🎁 30 dias grátis","30 dias gratis sem cartao"],["💬 Dar feedback","feedback sugestao bug"]];
 const box=document.getElementById("pt360-chips");chips.forEach(([label,q])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>q?answer(q):(panel.classList.remove("open"),startTour(true));box.appendChild(b)});
 // Tour
 const steps=[

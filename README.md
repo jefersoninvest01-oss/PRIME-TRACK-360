@@ -6,7 +6,7 @@
 
 **Planos (preço na página):** Essencial **R$ 297**, Profissional **R$ 597**, Enterprise **R$ 1.197** — pagamento único de 30 dias via Mercado Pago, sem recorrência automática.
 
-> ⚠️ **Status em 25/12/2026:** site e prospecção **suspensos pelo fundador** para correção e teste dos 9 itens de auditoria (GPS→central, dados no Appwrite, multiusuário, login, LGPD, avisos de cálculo, webhook, e-mail, Overpass). Correções feitas e testadas **localmente**; volta ao ar só com aprovação dele após teste real (celular + Appwrite real). Links abaixo são os endereços oficiais quando republicado.
+> **Status em 25/12/2026:** republicação autorizada pelo fundador após correções da auditoria. **30 dias grátis** do plano Profissional para conta nova, sem cartão, com feedback dentro do sistema. Prova real pendente: GPS/carga no celular e primeiro pagamento.
 
 **🔗 Site principal:** https://prime-track-360.vercel.app
 **🪞 Espelho (GitHub Pages):** https://jefersoninvest01-oss.github.io/PRIME-TRACK-360/
@@ -21,14 +21,16 @@ Grandes plataformas cobram por contrato, exigem hardware ou focam no embarcador/
 - **DRE da viagem**: custo completo, margem, frete mínimo de equilíbrio e veredito aprovar/revisar/recusar antes de aceitar a carga.
 - **Piso ANTT** conferido na mesma tela da decisão.
 - **Checklist pré-saída, jornada Lei 13.103, manutenção, radar de retorno e copiloto WhatsApp** no mesmo lugar.
-- **Dados por empresa** no Appwrite (frota, viagens, checklist), com cache offline no navegador.
+- **Dados por empresa** no Appwrite (frota, viagens, checklist, cargas), com cache offline no navegador.
+- **PWA motorista:** instala na tela inicial sem loja, tela acesa (Wake Lock), alerta de sinal perdido na torre.
+- **Rota inteligente:** IA no mapa com posto, apoio, polícia, oficina, hospital, pedágio, altura de viaduto na coleta/rota/entrega e trechos PRF de acidentes.
 
 ## Módulos
 
 | # | Módulo | O que faz |
 |---|--------|-----------|
 | 1 | Torre de Controle 3D | Mapa com camadas (satélite/ruas/escuro/relevo), pontos reais OpenStreetMap com cache e atribuição © OpenStreetMap contributors, GPS real recebido na central |
-| 2 | Radar de carga de retorno | Reduzir quilômetro vazio |
+| 2 | Radar de carga de retorno | Rede real de cargas: empresa publica, motorista aceita/recusa, selo de disponibilidade confirmada, WhatsApp do anunciante |
 | 3 | Estoque WMS | Estoque/armazém da operação |
 | 4 | Simulador fiscal CBS/IBS | Estimativa da Reforma Tributária, com aviso de planejamento |
 | 5 | Roteirizador + diesel S10 | Custo de rota e combustível |
@@ -56,7 +58,7 @@ Grandes plataformas cobram por contrato, exigem hardware ou focam no embarcador/
 - Cálculos fiscais/ANTT/jornada/DRE são **estimativas de planejamento**, não base fiscal/jurídica; valide com contador, calculadora oficial ANTT e RH/jurídico.
 - Checklist **não emite** CT-e/MDF-e/CIOT.
 - Pontos do mapa são dados da comunidade OpenStreetMap via Overpass (com cache de 15 min); podem estar incompletos.
-- Correções de 25/12/2026 foram provadas **localmente com mocks** (22/22 headless + 10/10 API). Falta a prova no Appwrite real, no celular e no primeiro pagamento — por isso o site segue suspenso até o fundador aprovar.
+- Correções de 25/12/2026 foram provadas localmente com mocks (mapa 35/35, cargas 23/23, teste 30 dias 17/17, PWA 14/14). Falta a prova no celular real e no primeiro pagamento.
 
 ## Tecnologia e segurança
 
