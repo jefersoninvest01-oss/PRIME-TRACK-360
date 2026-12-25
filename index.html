@@ -1979,7 +1979,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const btn='<button type="button" class="secondary" onclick="ptOpenFeedback()">💬 Dar feedback</button>';
         if(a.mode==="trial"){
           b.style.cssText="margin:0 0 14px;padding:13px 16px;border-radius:16px;border:1px solid rgba(34,255,154,.6);background:linear-gradient(90deg,rgba(6,78,59,.55),rgba(8,145,178,.35));color:#ecfdf5;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
-          b.innerHTML="<span><strong>🎁 Teste grátis Profissional:</strong> faltam <strong>"+ptTrialDaysLeft(a)+" dia(s)</strong> (até "+new Date(a.expiresAt).toLocaleDateString("pt-BR")+"). Sem cartão — conte pra gente o que achou.</span>"+btn;
+          const dl=ptTrialDaysLeft(a); const d7=dl<=23?" <strong>Dia 7+: responda o feedback específico</strong> — módulo primeiro, onde travou, pagaria R$ 297 e o que faria parar de usar.":" Sem cartão — no dia 7 pedimos o feedback específico."; b.innerHTML="<span><strong>🎁 Teste grátis Profissional:</strong> faltam <strong>"+dl+" dia(s)</strong> (até "+new Date(a.expiresAt).toLocaleDateString("pt-BR")+")."+d7+"</span>"+btn;
         }else if(a.trialExpired){
           b.style.cssText="margin:0 0 14px;padding:13px 16px;border-radius:16px;border:1px solid rgba(251,191,36,.65);background:rgba(120,53,15,.45);color:#fffbeb;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
           b.innerHTML="<span><strong>Teste grátis encerrado.</strong> Continue com R$ 297 / R$ 597 / R$ 1.197 por 30 dias.</span><span style=\"display:flex;gap:8px;flex-wrap:wrap\"><button type=\"button\" class=\"action\" onclick=\"selectModule(14)\">Ver planos</button>"+btn+"</span>";
@@ -2005,6 +2005,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       async function ptSubmitFeedback(fb){
         const item={rating:Number(fb.rating)||0,liked:String(fb.liked||"").slice(0,1000),
           missing:String(fb.missing||"").slice(0,1000),bug:String(fb.bug||"").slice(0,1000),
+          firstModule:String(fb.firstModule||"").slice(0,1000),
+          confusing:String(fb.confusing||"").slice(0,1000),
+          expected:String(fb.expected||"").slice(0,1000),
+          wouldPay297:String(fb.wouldPay297||"").slice(0,1000),
+          stopUsing:String(fb.stopUsing||"").slice(0,1000),
+          feedbackDay7:!!fb.feedbackDay7,
           module:state?.activeModule||null,at:new Date().toISOString()};
         if(item.rating<1||item.rating>5) throw new Error("Escolha uma nota de 1 a 5.");
         let all=[]; try{all=JSON.parse(localStorage.getItem(PT_FEEDBACK_KEY))||[]}catch(e){}
@@ -2029,6 +2035,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             +'<label style="display:block;margin-bottom:12px">O que você gostou?<textarea id="pt-fb-liked" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
             +'<label style="display:block;margin-bottom:12px">O que falta / precisa melhorar?<textarea id="pt-fb-missing" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
             +'<label style="display:block;margin-bottom:12px">Bug / erro que encontrou<textarea id="pt-fb-bug" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<p class="muted" style="margin:0 0 12px"><strong>Feedback do dia 7 do teste:</strong> responda específico — é isso que vira correção.</p>'
+            +'<label style="display:block;margin-bottom:12px">Qual módulo você abriu primeiro? Por quê?<textarea id="pt-fb-first" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<label style="display:block;margin-bottom:12px">Teve algum momento em que você não entendeu o que a tela estava mostrando?<textarea id="pt-fb-confusing" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<label style="display:block;margin-bottom:12px">O que você esperava conseguir fazer e não conseguiu?<textarea id="pt-fb-expected" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<label style="display:block;margin-bottom:12px">Se esse sistema custasse R$ 297/mês, você pagaria? Se não, por quê?<textarea id="pt-fb-pay297" rows="2" maxlength="1000" style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
+            +'<label style="display:block;margin-bottom:12px">O que te faria parar de usar? *<textarea id="pt-fb-stop" rows="2" maxlength="1000" required style="width:100%;margin-top:6px;padding:12px;border-radius:12px"></textarea></label>'
             +'<p id="pt-fb-status" aria-live="polite" style="min-height:1.4em"></p>'
             +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" id="pt-fb-cancel">Cancelar</button><button type="submit" class="action">Enviar feedback</button></div></form>';
           document.body.appendChild(m);
@@ -2040,7 +2052,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             try{
               const r=await ptSubmitFeedback({rating:m.querySelector("#pt-fb-rating").value,
                 liked:m.querySelector("#pt-fb-liked").value,missing:m.querySelector("#pt-fb-missing").value,
-                bug:m.querySelector("#pt-fb-bug").value});
+                bug:m.querySelector("#pt-fb-bug").value,
+                firstModule:m.querySelector("#pt-fb-first").value,
+                confusing:m.querySelector("#pt-fb-confusing").value,
+                expected:m.querySelector("#pt-fb-expected").value,
+                wouldPay297:m.querySelector("#pt-fb-pay297").value,
+                stopUsing:m.querySelector("#pt-fb-stop").value,feedbackDay7:true});
               st.textContent=r.synced?"✅ Feedback enviado. Obrigado!":"✅ Feedback guardado — envia sozinho quando você estiver logado e com internet.";
               if(window.toast)toast(st.textContent);
               setTimeout(()=>{m.style.display="none";e.target.reset();st.textContent=""},1400);
