@@ -6306,6 +6306,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           </div>
           <div class="row" style="margin-top:14px">
             <button class="action" id="pt-invite-btn-${sfx}" onclick="ptInviteDriverSubmit('${sfx}')">✉️ Convidar motorista</button>
+            <button class="secondary" onclick="ptDriverCodeCreate('${sfx}')">🔑 Gerar código/link do motorista</button>
             <button class="secondary" onclick="ptInviteCopyLink('${sfx}')">📋 Copiar link de acesso</button>
             <a class="secondary" style="padding:10px 14px;border-radius:12px;text-decoration:none" target="_blank" rel="noopener" href="${esc(wa)}">💬 Enviar link no WhatsApp</a>
           </div>
@@ -6313,7 +6314,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             <input id="pt-invite-link-${sfx}" type="text" readonly value="${esc(link)}" onclick="this.select()" style="width:100%">
           </label>
           <p id="pt-invite-status-${sfx}" aria-live="polite" style="font-weight:700;margin-top:10px"></p>
-          <p class="muted">Passo a passo do motorista: aceitar o convite no e-mail → abrir o link → entrar com a conta → instalar na tela inicial (módulo 13) → marcar consentimento e ativar o GPS real. Sem aceitar o convite, o papel motorista não é liberado no servidor.</p>
+          <label style="display:block;margin-top:12px">Código/link da empresa (sem custo, vale 7 dias)
+            <input id="pt-driver-code-link-${sfx}" type="text" readonly placeholder="Toque em Gerar código/link do motorista" onclick="this.select()" style="width:100%">
+          </label>
+          <p class="muted">Passo a passo do motorista: aceitar o convite no e-mail <b>ou</b> abrir o código/link da empresa → criar conta/entrar com e-mail e senha → vincular pelo código → instalar na tela inicial (módulo 13) → marcar consentimento e ativar o GPS real. Sem convite aceito ou código vinculado, o papel motorista não é liberado no servidor.</p>
         </div>`;
       }
       async function ptInviteCopyLink(sfx){
@@ -6360,6 +6364,66 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=btn.dataset.label||"✉️ Convidar motorista"}
         }
       }
+      async function ptDriverCodeCreate(sfx){
+        const st=document.getElementById("pt-invite-status-"+sfx);
+        const say=m=>{if(st)st.textContent=m;toast(m)};
+        const entry=ptEntry();
+        if(!entry.startsWith("appwrite:")){say("Entre com a conta da empresa para gerar o código. Na demonstração nenhum código é gerado.");return}
+        if(!window.PT_APPWRITE?.driverCode){say("Serviço de código indisponível. Recarregue logado como empresa.");return}
+        try{
+          let idn=await window.PT_APPWRITE.identity(true);
+          if(idn.role==="driver"){say("Sua conta é motorista: só a empresa gera código.");return}
+          if(!idn.team){
+            const company=String(document.getElementById("pt-invite-company-"+sfx)?.value||"").trim();
+            say("Criando a empresa no servidor para gerar o código…");
+            await window.PT_APPWRITE.createCompany(company||"Minha transportadora");
+          }
+          const r=await window.PT_APPWRITE.driverCode("create");
+          const link=ptDriverAccessLink()+"&code="+encodeURIComponent(r.code);
+          const input=document.getElementById("pt-driver-code-link-"+sfx);
+          if(input){input.value=link;input.focus();input.select()}
+          try{await navigator.clipboard.writeText(link)}catch(e){}
+          say("✅ Código/link gerado e copiado (vale 7 dias, sem custo). Envie ao motorista: ele entra com e-mail/senha e vincula pelo código. "+link);
+          if(window.PT_AUDIT?.log)PT_AUDIT.log({modulo:"MOTORISTA",acao:"CODIGO_GERADO",entidade:"driver-code"});
+          return r;
+        }catch(err){
+          say("Não consegui gerar o código ("+String(err?.message||err).slice(0,160)+"). Confira login da empresa e tente de novo.");
+        }
+      }
+      function ptDriverRedeemCardHtml(sfx){
+        let code="";try{code=new URLSearchParams(location.search).get("code")||""}catch(e){}
+        return `<div class="card" id="pt-driver-redeem-${sfx}"><h3 style="margin-top:0">🔑 Vincular à empresa pelo código</h3>
+          <p class="muted">Motorista: entre com seu <b>e-mail e senha</b> (crie a conta se ainda não tem), cole o <b>código/link da empresa</b> e toque em vincular. O servidor confirma e libera só a sua rota e o seu GPS.</p>
+          <div class="form-grid">
+            <label>Código da empresa <input id="pt-redeem-code-${sfx}" type="text" value="${esc(code)}" placeholder="Cole o código ou o link recebido"></label>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button class="action" id="pt-redeem-btn-${sfx}" onclick="ptDriverCodeRedeem('${sfx}')">🔑 Vincular pelo código</button>
+          </div>
+          <p id="pt-redeem-status-${sfx}" aria-live="polite" style="font-weight:700;margin-top:10px"></p>
+        </div>`;
+      }
+      async function ptDriverCodeRedeem(sfx){
+        const st=document.getElementById("pt-redeem-status-"+sfx);
+        const say=m=>{if(st)st.textContent=m;toast(m)};
+        let raw=String(document.getElementById("pt-redeem-code-"+sfx)?.value||"").trim();
+        try{const u=new URL(raw);raw=u.searchParams.get("code")||raw}catch(e){}
+        if(!raw){say("Cole o código/link recebido da empresa.");return}
+        const entry=ptEntry();
+        if(!entry.startsWith("appwrite:")){say("Primeiro entre/crie sua conta com e-mail e senha, depois vincule pelo código.");return}
+        if(!window.PT_APPWRITE?.driverCode){say("Serviço de vínculo indisponível. Recarregue logado.");return}
+        try{
+          const r=await window.PT_APPWRITE.driverCode("redeem",raw);
+          say(r.already?"✅ Você já está vinculado a esta empresa. Recarregue para ver sua rota.":"✅ Vinculado à empresa como motorista. Recarregue para ver só a sua rota e ativar o GPS.");
+          if(window.PT_AUDIT?.log)PT_AUDIT.log({modulo:"MOTORISTA",acao:"CODIGO_VINCULADO",entidade:"driver-code"});
+          return r;
+        }catch(err){
+          say("Não consegui vincular ("+String(err?.message||err).slice(0,160)+"). Confira login, código e validade (7 dias) e tente de novo.");
+        }
+      }
+      window.ptDriverCodeCreate=ptDriverCodeCreate;
+      window.ptDriverRedeemCardHtml=ptDriverRedeemCardHtml;
+      window.ptDriverCodeRedeem=ptDriverCodeRedeem;
       window.ptInviteDriverCardHtml=ptInviteDriverCardHtml;
       window.ptInviteDriverSubmit=ptInviteDriverSubmit;
       window.ptInviteCopyLink=ptInviteCopyLink;
@@ -6383,6 +6447,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           <div class="row" style="margin-top:14px"><button class="action" onclick="pt12Release()">Liberar viagem</button><button class="secondary" onclick="pt12Reset()">Reiniciar checklist</button><button class="secondary" onclick="window.print()">Imprimir / PDF</button></div>
         </div>
         ${ptInviteDriverCardHtml("12")}
+        ${ptDriverRedeemCardHtml("12")}
         <div class="card"><h3>🔐 Appwrite — login, empresa e banco (configurado)</h3>
           <p class="muted">Já configurado: endpoint <b>nyc.cloud.appwrite.io</b>, projeto <b>PrimeTrack 360</b>, banco <b>primetrack_db</b> e coleções <b>audit_log</b>, <b>checklist_pre_saida</b> e <b>gps_readings</b>. Teste a conexão, crie um usuário ou entre com um existente. Senha nunca é salva aqui.</p>
           <div class="form-grid">
@@ -6641,6 +6706,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         el.innerHTML=`
         <div class="disclaimer"><strong>GPS real, com a sua permissão.</strong> Este módulo usa a localização real <em>deste aparelho</em> (celular do motorista) para velocidade, cerca eletrônica e desvio da rota ${esc(t.originName)} → ${esc(t.destName)}. <strong>Envio à central:</strong> logado com sua conta, a posição é enviada ao Appwrite (<b>gps_readings</b>) a cada ~12s ou 100 m e aparece na torre (Módulo 1) como pino verde <b>GPS REAL</b>. Sem login/demonstração, fica só neste aparelho, na fila — o status abaixo diz a verdade. Mantenha esta tela aberta; com a tela apagada o navegador pode pausar o GPS. Link direto do motorista: <b>?driver=1</b></div>
         ${ptInviteDriverCardHtml("13")}
+        ${ptDriverRedeemCardHtml("13")}
         <div class="card"><h3 style="margin-top:0">📍 Posição real do motorista</h3>
           <p id="pt13-status" style="font-weight:700">${active?"🟢 GPS real ativo neste aparelho":"⚪ GPS parado. Toque em Ativar para compartilhar a posição real deste aparelho."}</p>
           <p id="pt13-send-status" style="font-weight:700">${pt13Queue().length?("🟠 Na fila neste aparelho: "+pt13Queue().length+" leitura(s) aguardando login/internet."):"⚪ Envio à central: aguardando ativar o GPS logado."}</p>
@@ -7631,10 +7697,29 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               throw new Error("Só o operador de uma empresa (Team) convida motorista.");
             }
             const url = location.origin + location.pathname + "?driver=1";
+            // SDK 16: createMembership(teamId, roles, email, userId,
+            // phone, url, name). Ordem errada mandava o nome como
+            // phone -> erro "phone auth limit". Sem phone: so e-mail.
             const membership = await this.teams.createMembership(
-              idn.company_id, String(email).trim(), ["driver"], url,
-              name || undefined);
+              idn.company_id, ["driver"], String(email).trim(),
+              undefined, undefined, url, name || undefined);
             return { ok: true, company_id: idn.company_id, membership };
+          },
+
+          // Codigo/link da empresa (sem custo, sem e-mail/SMS):
+          // servidor gera codigo assinado e, no resgate, cria a
+          // membership driver pelo userId do motorista logado.
+          async driverCode(action, code) {
+            const jwt = await this.createJWT();
+            const r = await fetch("/api/pt-driver-code", {
+              method: "POST",
+              headers: { "Content-Type": "application/json",
+                "Authorization": "Bearer " + jwt },
+              body: JSON.stringify({ action, code: code || undefined }),
+            });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+            return data;
           },
 
           docIdFor(company_id, entity_id) {
