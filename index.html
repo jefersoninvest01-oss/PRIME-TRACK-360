@@ -938,7 +938,10 @@
         .map-layer-btn:focus-visible{outline:2px solid #38bdf8;outline-offset:1px}
         /* Banner IA compacto: altura contida c/ rolagem interna p/ o
            padding do enquadramento nao afastar o zoom da rota. */
-        .map-ai-banner{position:absolute;left:10px;top:10px;z-index:20;pointer-events:auto;max-width:min(440px,calc(100% - 20px));max-height:84px;overflow-y:auto;box-sizing:border-box;overflow-wrap:anywhere;background:rgba(5,5,8,.85);border:1px solid rgba(56,189,248,.65);border-radius:12px;padding:7px 10px;color:#f4f4f5;font-size:.76rem;line-height:1.4;backdrop-filter:blur(8px);box-shadow:0 10px 28px rgba(0,0,0,.5)}
+        .map-ai-toggle{position:absolute;left:10px;top:10px;z-index:21;background:rgba(5,5,8,.85);color:#e0f2fe;border:1px solid rgba(56,189,248,.7);border-radius:999px;padding:4px 12px;font-size:.76rem;font-weight:800;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+        .map-ai-toggle[aria-expanded="true"]{background:rgba(56,189,248,.35)}
+        .map-ai-banner[hidden]{display:none}
+        .map-ai-banner{position:absolute;left:10px;top:46px;z-index:20;pointer-events:auto;max-width:min(440px,calc(100% - 20px));max-height:84px;overflow-y:auto;box-sizing:border-box;overflow-wrap:anywhere;background:rgba(5,5,8,.85);border:1px solid rgba(56,189,248,.65);border-radius:12px;padding:7px 10px;color:#f4f4f5;font-size:.76rem;line-height:1.4;backdrop-filter:blur(8px);box-shadow:0 10px 28px rgba(0,0,0,.5)}
         @media (max-width:960px){.map-ai-banner{max-height:72px;max-width:calc(100% - 20px)}}
         .map-ai-banner button{background:rgba(56,189,248,.2);color:#e0f2fe;border:1px solid rgba(56,189,248,.7);border-radius:999px;padding:2px 10px;font-weight:800;cursor:pointer;margin-left:8px;white-space:nowrap}
         .poi-pin.hospital{width:32px;height:32px;font-size:17px;background:#dc2626!important;border:3px solid #fff;box-shadow:0 0 0 4px rgba(220,38,38,.45),0 6px 18px rgba(0,0,0,.65);z-index:5}
@@ -1217,6 +1220,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         systemMode: "2027",
         activeModule: 1,
         selectedVehicleId: "V1",
+        userRole: "empresa", // empresa (torre, tudo) x motorista (so o dele)
+        driverVehicleId: "V1", // veiculo do motorista nesta visao
+        showAllRoutes: false, // empresa: rotas reais de todos x so selecionado
         routeSyncVersion: 2,
         selectedLoadId: "C1",
         mapLayerKey: "satellite",
@@ -1551,6 +1557,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           // veículo selecionado já na carga, sem reselecionar.
           if(!merged.fleet.some(v=>v.id===merged.selectedVehicleId))
             merged.selectedVehicleId=merged.fleet[0]?.id;
+          if(merged.userRole!=="motorista")merged.userRole="empresa";
+          if(!merged.fleet.some(v=>v.id===merged.driverVehicleId))
+            merged.driverVehicleId=merged.selectedVehicleId;
+          merged.showAllRoutes=merged.showAllRoutes===true;
           const selV=merged.fleet.find(v=>v.id===merged.selectedVehicleId);
           if(selV&&Array.isArray(selV.origin)&&Array.isArray(selV.dest)){
             const t=merged.sharedTrip;
@@ -1692,7 +1702,42 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         setTimeout(() => el.remove(), 3600);
       }
 
+      // ===== Papeis: EMPRESA x MOTORISTA (Jeffer 25/12) =====
+      // Empresa (torre): ve todos os motoristas, cargas, GPS e a rota
+      // REAL de cada veiculo (selecionado ou todos). Motorista: so a
+      // rota/GPS/checklist/jornada DELE, sem ver os outros.
+      // Limite honesto: esta e a visao/permissao no cliente; na conta
+      // real o papel tem de vir do cadastro da empresa no Appwrite e
+      // ser imposto no servidor (pendente) — nao e trava de seguranca.
+      const PT_ROLE_MODULES={empresa:[1,2,3,4,5,6,7,8,9,10,11,12,13,14],motorista:[13,12,9]};
+      function ptRole(){return state.userRole==="motorista"?"motorista":"empresa"}
+      function ptIsDriver(){return ptRole()==="motorista"}
+      function ptDriverVehicle(){
+        return state.fleet.find(v=>v.id===state.driverVehicleId)||state.fleet[0]||null;
+      }
+      function ptVisibleFleet(){return ptIsDriver()?[ptDriverVehicle()].filter(Boolean):state.fleet}
+      function ptRoleCanAccess(id){return PT_ROLE_MODULES[ptRole()].includes(id)}
+      function setRole(role,vehicleId){
+        state.userRole=role==="motorista"?"motorista":"empresa";
+        if(vehicleId&&state.fleet.some(v=>v.id===vehicleId))state.driverVehicleId=vehicleId;
+        if(ptIsDriver()){
+          const dv=ptDriverVehicle();
+          if(dv){state.selectedVehicleId=dv.id;
+            if(typeof syncSharedTripToVehicle==="function")syncSharedTripToVehicle(dv);}
+          if(!ptRoleCanAccess(state.activeModule))state.activeModule=13;
+        }
+        saveState();renderNav();renderView();
+        if(window.pt360RefreshAssistant)pt360RefreshAssistant();
+        toast(ptIsDriver()
+          ?"Visão do motorista: só a sua rota, seu GPS, checklist e jornada."
+          :"Visão da empresa (torre): todos os motoristas, cargas, GPS e rotas.");
+      }
+      window.ptRole=ptRole;window.ptIsDriver=ptIsDriver;
+      window.ptVisibleFleet=ptVisibleFleet;window.ptRoleCanAccess=ptRoleCanAccess;
+      window.setRole=setRole;
+
       function getSelectedVehicle() {
+        if(ptIsDriver())return ptDriverVehicle();
         return (
           state.fleet.find((v) => v.id === state.selectedVehicleId) ||
           state.fleet[0]
@@ -1700,6 +1745,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       }
 
       function selectVehicle(id) {
+        if(ptIsDriver()&&id!==state.driverVehicleId){
+          toast("Motorista vê só o próprio veículo.");return;
+        }
         state.selectedVehicleId = id;
         const f=state.fleet.find((x)=>x.id===id);
         if(f&&typeof syncSharedTripToVehicle==="function")syncSharedTripToVehicle(f);
@@ -2077,9 +2125,24 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           { name: "Planos & Confiança", ids: [14] },
         ];
 
-        nav.innerHTML = groups
+        const roleBox=`
+          <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:12px;background:rgba(20,34,59,.55)">
+            <div style="font-size:.72rem;font-weight:900;letter-spacing:.06em;color:var(--muted)">VISÃO / PAPEL</div>
+            <div class="row" style="margin:8px 0 0;gap:6px">
+              <button type="button" class="secondary ${!ptIsDriver()?"active-tool":""}" data-role-btn="empresa" aria-pressed="${!ptIsDriver()}" onclick="setRole('empresa')">🏢 Empresa</button>
+              <button type="button" class="secondary ${ptIsDriver()?"active-tool":""}" data-role-btn="motorista" aria-pressed="${ptIsDriver()}" onclick="setRole('motorista')">🚛 Motorista</button>
+            </div>
+            ${ptIsDriver()?`<label style="display:block;margin-top:8px;font-size:.78rem">Meu veículo
+              <select data-driver-vehicle onchange="setRole('motorista',this.value)" style="width:100%;margin-top:4px">
+                ${state.fleet.map(f=>`<option value="${esc(f.id)}" ${f.id===state.driverVehicleId?"selected":""}>${esc(f.plate)} — ${esc(f.driver)}</option>`).join("")}
+              </select></label>
+            <div style="font-size:.74rem;color:var(--muted);margin-top:6px">Você vê só a sua rota, seu GPS, checklist e jornada.</div>`
+            :`<div style="font-size:.74rem;color:var(--muted);margin-top:6px">Torre: todos os motoristas, cargas, GPS e rotas reais.</div>`}
+          </div>`;
+        nav.innerHTML = roleBox + groups
+          .filter((g) => g.ids.some((id) => ptRoleCanAccess(id)))
           .map((g) => {
-            const itemsHtml = g.ids
+            const itemsHtml = g.ids.filter((id) => ptRoleCanAccess(id))
               .map((id) => {
                 const m = sorted.find((x) => x.id === id);
                 return `
@@ -2102,6 +2165,10 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       }
 
       function selectModule(id) {
+        if(!ptRoleCanAccess(id)){
+          toast("Motorista vê só a sua rota/GPS (módulo 13), checklist e jornada.");
+          id=13;
+        }
         state.activeModule = id;
         saveState();
         renderNav();
@@ -2125,6 +2192,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const el = document.getElementById("app-content");
         if (!el) return;
         cleanupMap();
+        if(!ptRoleCanAccess(state.activeModule))state.activeModule=13;
         if ((state.activeModule===1||state.activeModule===13)&&typeof ensureRouteSyncInitial==="function")ensureRouteSyncInitial();
         if (!ptPlanCanAccess(state.activeModule)) return renderPlanLocked(el, state.activeModule);
 
@@ -2335,11 +2403,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
                 <button class="secondary" onclick="toggleMapPitch3D()">3D / 2D</button>
                 <button class="secondary" onclick="rotateMap3D()">Girar 360°</button>
                 <button class="secondary" onclick="resetMapCamera3D()">Visão Geral</button>
+                ${allRoutesButtonHtml()}
                 ${routePointsButtonHtml()}
               </div>
             </div>
             <div class="map-canvas-wrap">
-              <div id="map"></div><div class="map-ai-banner" id="map-ai-banner" aria-live="polite">🤖 IA da rota: analisando…</div>
+              <div id="map"></div>${mapAiHtml()}
               ${mapLegendHtml()}
             </div>
           </div>
@@ -2450,7 +2519,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       function pt1RenderRealGpsMarkers(){
         realGpsMarkers.forEach(m=>m.remove()); realGpsMarkers=[];
         if(!map3D||typeof maplibregl==="undefined")return;
-        realGpsLatest.forEach(d=>{
+        realGpsLatest.filter(d=>{
+          if(!ptIsDriver())return true;
+          const dv=ptDriverVehicle();const pl0=pt1Payload(d);
+          return dv&&(d.vehicle_id===dv.plate||d.vehicle_id===dv.id||pl0.plate===dv.plate);
+        }).forEach(d=>{
           const pl=pt1Payload(d);
           const pin=document.createElement("div"); pin.className="real-gps-pin";
           pin.innerHTML="<span>📍</span>";
@@ -2645,6 +2718,31 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       }
       window.toggleRoutePoints=toggleRoutePoints;
       window.routePointsOn=routePointsOn;
+      // Caixa preta da IA ESCONDIDA por padrao (Jeffer 25/12): mapa
+      // limpo, so rota real + veiculo. Botao pequeno "IA da rota"
+      // abre/fecha as informacoes sobre o mapa.
+      function mapAiOn(){return state.showMapAi===true}
+      function mapAiHtml(){
+        const on=mapAiOn();
+        return `<button type="button" class="map-ai-toggle" data-map-ai-toggle aria-expanded="${on}" title="Mostrar ou ocultar as informacoes da IA da rota sobre o mapa" onclick="toggleMapAi()">🤖 IA da rota ${on?"▾":"▸"}</button><div class="map-ai-banner" id="map-ai-banner" aria-live="polite"${on?"":" hidden"}>🤖 IA da rota: analisando…</div>`;
+      }
+      function syncMapAi(){
+        const on=mapAiOn();
+        document.querySelectorAll("[data-map-ai-toggle]").forEach(b=>{
+          b.setAttribute("aria-expanded",String(on));
+          b.textContent=`🤖 IA da rota ${on?"▾":"▸"}`;
+        });
+        document.querySelectorAll("#map-ai-banner").forEach(n=>{n.hidden=!on});
+      }
+      function toggleMapAi(){
+        state.showMapAi=!mapAiOn();
+        saveState();syncMapAi();
+        if(state.showMapAi&&typeof renderMapAiBanner==="function")renderMapAiBanner();
+        // Reenquadra a rota selecionada p/ a caixa nao cobrir o trajeto.
+        if(typeof fitRouteOnMap==="function")fitRouteOnMap(true,{pitch:0});
+      }
+      window.toggleMapAi=toggleMapAi;
+      window.mapAiOn=mapAiOn;
       function mapCurrentZoom(){
         try{if(map3D&&map3D.getZoom)return map3D.getZoom()}catch{}
         try{if(leafletMap&&leafletMap.getZoom)return leafletMap.getZoom()}catch{}
@@ -2727,7 +2825,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           const rel=routeReports().filter(r=>new Date(r.at).getTime()>=corte);
           if(rel.length)alertas.push(`⚠️ ${rel.length} relato(s) recente(s) de motorista`);
           const rota=v?esc(v.plate)+" "+esc(v.originName)+" → "+esc(v.destName):"rota";
-          el.innerHTML=`<strong>🤖 IA da rota — ${rota}:</strong> ${alertas.length?alertas.join(" • "):"✅ sem alerta mapeado nesta rota (dado OSM/PRF, confira no local)"}<button type="button" onclick="document.getElementById('route-intel-card')?.scrollIntoView({behavior:'smooth'});document.getElementById('route-intel-driver-card')?.scrollIntoView({behavior:'smooth'})">Detalhes</button><button type="button" onclick="window.pt360AskQuestion?pt360AskQuestion('Qual o risco da rota?'):document.getElementById('pt360-fab')?.click()">Perguntar à IA</button><button type="button" id="map-voice-toggle" aria-pressed="${voiceAlertsOn()}" title="Ativar/desativar voz dos alertas da IA" onclick="toggleVoiceAlerts()">${voiceAlertsOn()?"🔊 Voz ligada":"🔇 Voz desligada"}</button>`;
+          const papel=ptIsDriver()?"IA do motorista — sua rota":`IA da torre (empresa) — frota de ${state.fleet.length} veículo(s), rota selecionada`;
+          el.innerHTML=`<strong>🤖 ${papel} — ${rota}:</strong> ${alertas.length?alertas.join(" • "):"✅ sem alerta mapeado nesta rota (dado OSM/PRF, confira no local)"}<button type="button" onclick="document.getElementById('route-intel-card')?.scrollIntoView({behavior:'smooth'});document.getElementById('route-intel-driver-card')?.scrollIntoView({behavior:'smooth'})">Detalhes</button><button type="button" onclick="window.pt360AskQuestion?pt360AskQuestion('Qual o risco da rota?'):document.getElementById('pt360-fab')?.click()">Perguntar à IA</button><button type="button" id="map-voice-toggle" aria-pressed="${voiceAlertsOn()}" title="Ativar/desativar voz dos alertas da IA" onclick="toggleVoiceAlerts()">${voiceAlertsOn()?"🔊 Voz ligada":"🔇 Voz desligada"}</button>`;
           if(alertas.length)speakAiAlert("Alerta da rota "+rota+". "+alertas.join(". "));
         }catch{el.textContent="🤖 IA da rota: analisando…"}
       }
@@ -2743,7 +2842,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         if ((!map3D||typeof maplibregl==="undefined")&&!leafletMap) return;
         // Auto-recupera pinos da frota se uma corrida de re-render os
         // removeu depois do load do mapa (veiculo sempre visivel).
-        if(map3D&&!mapMarkers3D.length&&state.fleet&&state.fleet.length){try{addFleetOverlays3D()}catch{}}
+        if(map3D&&!mapMarkers3D.length&&ptVisibleFleet().length){try{addFleetOverlays3D()}catch{}}
         // Mapa limpo por padrao: sem o botao ligado, nenhum ponto de
         // categoria fica exposto (so rota + veiculo). Dado segue na
         // IA/inteligencia; ligar mostra as categorias escolhidas.
@@ -3288,8 +3387,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const w=(mapEl&&mapEl.clientWidth)||900;
         const banner=document.getElementById("map-ai-banner");
         const small=w<560;
-        const topCap=small?84:96;
-        const top=Math.min(Math.round(((banner&&banner.offsetHeight)||60)+12),topCap);
+        const topCap=small?110:122;
+        const bannerH=(banner&&!banner.hidden)?banner.offsetHeight:0;
+        const top=Math.min(46+bannerH+8,topCap);
         const side=small?20:28;
         return{top,bottom:small?24:28,left:side,right:side};
       }
@@ -3300,25 +3400,78 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       // atualizado a cada movimento. No Leaflet, pane proprio acima
       // do markerPane. Sem geometria: reta origem->destino rotulada.
       let routeLineLeaflet=null;
+      // Geometria OSRM por veiculo (empresa, "rotas de todos"): cache
+      // em memoria por trecho; sem geometria, veiculo fica SEM linha
+      // (nunca reta tracejada origem->destino).
+      const vehicleGeoCache={},vehicleGeoPending={};
+      const ROUTE_COLORS=["#22c55e","#38bdf8","#f59e0b","#e879f9","#f87171","#a3e635","#facc15","#818cf8"];
+      function vehicleGeometry(v){
+        if(!v||!Array.isArray(v.origin)||!Array.isArray(v.dest))return null;
+        const key=routeGeometryKey(v.origin,v.dest);
+        if(routeGeometry&&routeGeometry.key===key)return routeGeometry;
+        return vehicleGeoCache[key]||null;
+      }
+      async function ensureVehicleGeometry(v){
+        const key=routeGeometryKey(v.origin,v.dest);
+        if(vehicleGeometry(v))return vehicleGeometry(v);
+        if(vehicleGeoPending[key])return vehicleGeoPending[key];
+        vehicleGeoPending[key]=(async()=>{
+          try{
+            const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),9000);
+            let data;try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${v.origin[1]},${v.origin[0]};${v.dest[1]},${v.dest[0]}?overview=full&geometries=geojson`,{signal:ctrl.signal});
+              if(!r.ok)throw new Error("osrm "+r.status);data=await r.json()}finally{clearTimeout(timer)}
+            const route=data.routes&&data.routes[0];if(!route)return null;
+            const g=routeGeometryBuild(key,route.geometry.coordinates.map(c=>[c[1],c[0]]),route.distance/1000,"osrm");
+            vehicleGeoCache[key]=g;return g;
+          }catch{return null}finally{delete vehicleGeoPending[key]}
+        })();
+        return vehicleGeoPending[key];
+      }
+      function routesToDraw(){
+        // Motorista: so a rota dele. Empresa: selecionado ou todos.
+        const sel=getSelectedVehicle();
+        const list=(state.showAllRoutes&&!ptIsDriver())?state.fleet:[sel].filter(Boolean);
+        return list.map((v,i)=>({v,geo:vehicleGeometry(v),
+          color:v.id===(sel&&sel.id)?"#22c55e":ROUTE_COLORS[(i+1)%ROUTE_COLORS.length],
+          selected:v.id===(sel&&sel.id)}));
+      }
+      function toggleAllRoutes(){
+        if(ptIsDriver()){toast("Motorista vê só a própria rota.");return}
+        state.showAllRoutes=!state.showAllRoutes;saveState();
+        document.querySelectorAll("[data-all-routes-toggle]").forEach(b=>{
+          b.setAttribute("aria-pressed",String(state.showAllRoutes));
+          b.textContent=`🛣 Rotas: ${state.showAllRoutes?"todos os veículos":"só selecionado"}`;
+          b.classList.toggle("active-tool",state.showAllRoutes);});
+        drawRouteLineOverlay();fitRouteOnMap(true,{pitch:0});
+      }
+      window.toggleAllRoutes=toggleAllRoutes;
+      function allRoutesButtonHtml(){
+        if(ptIsDriver())return "";
+        return `<button type="button" class="secondary ${state.showAllRoutes?"active-tool":""}" data-all-routes-toggle aria-pressed="${!!state.showAllRoutes}" title="Mostrar a rota real (OSRM) de todos os veículos ou só do selecionado" onclick="toggleAllRoutes()">🛣 Rotas: ${state.showAllRoutes?"todos os veículos":"só selecionado"}</button>`;
+      }
       function drawRouteLineOverlay(){
         try{
-          const{A,B}=routeEndpoints();const key=routeGeometryKey(A,B);
-          const hasGeo=!!(routeGeometry&&routeGeometry.key===key&&routeGeometry.pts.length>1);
-          const pts=hasGeo?routeGeometry.pts:[A,B];
+          const routes=routesToDraw();
+          // Busca geometria real de quem falta e redesenha ao chegar.
+          routes.forEach(r=>{if(!r.geo)ensureVehicleGeometry(r.v).then(g=>{if(g)drawRouteLineOverlay()})});
+          const drawn=routes.filter(r=>r.geo&&r.geo.pts.length>1);
+          const totalPts=drawn.reduce((a,r)=>a+r.geo.pts.length,0);
           if(map3D&&typeof maplibregl!=="undefined"){
             const container=map3D.getContainer();if(!container)return;
             let svg=container.querySelector(".route-line-overlay");
             if(!svg){
               svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
               svg.setAttribute("class","route-line-overlay");svg.setAttribute("aria-hidden","true");
-              svg.innerHTML='<polyline fill="none" stroke="rgba(2,6,23,.85)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><polyline fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>';
               container.appendChild(svg);
             }
             const w=container.clientWidth,h=container.clientHeight;
             svg.setAttribute("viewBox",`0 0 ${w} ${h}`);
-            const line=pts.map(p=>{const s=map3D.project([p[1],p[0]]);return Math.round(s.x)+","+Math.round(s.y)}).join(" ");
-            svg.querySelectorAll("polyline").forEach(pl=>pl.setAttribute("points",line));
-            window.__ptRouteLine={pts:pts.length,source:hasGeo?"osrm":"reta",aboveMarkers:true,at:Date.now()};
+            svg.innerHTML=drawn.map(r=>{
+              const line=r.geo.pts.map(p=>{const q=map3D.project([p[1],p[0]]);return Math.round(q.x)+","+Math.round(q.y)}).join(" ");
+              return `<polyline fill="none" stroke="rgba(2,6,23,.85)" stroke-width="${r.selected?7:5}" stroke-linejoin="round" stroke-linecap="round" points="${line}"/><polyline fill="none" stroke="${r.color}" stroke-width="${r.selected?3.5:2.5}" stroke-linejoin="round" stroke-linecap="round" points="${line}"/>`;
+            }).join("");
+            window.__ptRouteLine={pts:totalPts,routes:drawn.length,vehicles:drawn.map(r=>r.v.plate),
+              source:drawn.length?"osrm":"none",aboveMarkers:true,at:Date.now()};
           }else if(leafletMap&&typeof L!=="undefined"){
             if(!leafletMap.getPane("routeLinePane")){
               leafletMap.createPane("routeLinePane");
@@ -3326,11 +3479,12 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               leafletMap.getPane("routeLinePane").style.pointerEvents="none";
             }
             if(routeLineLeaflet)routeLineLeaflet.remove();
-            routeLineLeaflet=L.layerGroup([
-              L.polyline(pts,{pane:"routeLinePane",color:"rgba(2,6,23,.85)",weight:7,interactive:false}),
-              L.polyline(pts,{pane:"routeLinePane",color:"#22c55e",weight:3.5,interactive:false}),
-            ]).addTo(leafletMap);
-            window.__ptRouteLine={pts:pts.length,source:hasGeo?"osrm":"reta",aboveMarkers:true,at:Date.now()};
+            routeLineLeaflet=L.layerGroup(drawn.flatMap(r=>[
+              L.polyline(r.geo.pts,{pane:"routeLinePane",color:"rgba(2,6,23,.85)",weight:r.selected?7:5,interactive:false}),
+              L.polyline(r.geo.pts,{pane:"routeLinePane",color:r.color,weight:r.selected?3.5:2.5,interactive:false}),
+            ])).addTo(leafletMap);
+            window.__ptRouteLine={pts:totalPts,routes:drawn.length,vehicles:drawn.map(r=>r.v.plate),
+              source:drawn.length?"osrm":"none",aboveMarkers:true,at:Date.now()};
           }
         }catch{}
       }
@@ -3339,12 +3493,23 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         opts=opts||{};
         const{A,B}=routeEndpoints();const key=routeGeometryKey(A,B);
         const hasGeo=!!(routeGeometry&&routeGeometry.key===key&&routeGeometry.pts.length>1);
-        const framedKey=key+"|"+(hasGeo?"osrm":"endpoints");
+        const allRoutes=state.showAllRoutes&&!ptIsDriver();
+        const framedKey=key+"|"+(hasGeo?"osrm":"endpoints")+(allRoutes?"|all":"");
         // Nao briga com o usuario; mas se a geometria OSRM chegou depois
         // do enquadramento inicial (so extremos), reenquadra uma vez.
         if(!force&&(mapFramedRouteKey===framedKey||mapFramedRouteKey===key+"|osrm"))return;
         // Bounds da GEOMETRIA OSRM (estrada real) + origem/destino sempre.
-        const pts=[A,B,...(hasGeo?routeGeometry.pts:[])];
+        let pts=[A,B,...(hasGeo?routeGeometry.pts:[])];
+        if(allRoutes){
+          // Enquadra as rotas reais de todos (geometria quando ja
+          // chegou; extremos enquanto busca, sem desenhar reta).
+          state.fleet.forEach(v=>{
+            const g=vehicleGeometry(v);
+            if(g)pts.push(...g.pts);
+            else{pts.push(v.origin,v.dest);
+              ensureVehicleGeometry(v).then(gg=>{if(gg&&state.showAllRoutes)fitRouteOnMap(true,{pitch:0})});}
+          });
+        }
         let minLa=90,maxLa=-90,minLo=180,maxLo=-180;
         pts.forEach(p=>{minLa=Math.min(minLa,p[0]);maxLa=Math.max(maxLa,p[0]);minLo=Math.min(minLo,p[1]);maxLo=Math.max(maxLo,p[1])});
         if(maxLa-minLa<0.05){minLa-=0.05;maxLa+=0.05}
@@ -3508,7 +3673,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               minKm:along.length?Math.round(along[0]):null,maxKm:along.length?Math.round(along[along.length-1]):null}});
           dist.maiorLacunaApoioKm=Math.round(routeGaps(["posto","descanso"],80).gapKm);
           window.__ptPoiDist=dist;
-          renderPoiMarkers();renderRouteIntel();fitRouteOnMap();
+          renderPoiMarkers();renderRouteIntel();drawRouteLineOverlay();fitRouteOnMap(!window.__ptLastFit||window.__ptLastFit.source==='endpoints');
         }catch{
           if(seq!==poiFetchSeq)return;
           routeIntelStatus="falhou";
@@ -3574,74 +3739,17 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         mapMarkers3D.forEach((m) => m.remove());
         mapMarkers3D = [];
 
-        const lineFeatures = state.fleet.map((f) => ({
-          type: "Feature",
-          properties: {
-            id: f.id,
-            alert:
-              f.status !== "Em Trânsito" && f.status !== "Descarregando"
-                ? 1
-                : 0,
-          },
-          geometry: {
-            type: "LineString",
-            coordinates: [
-              [f.origin[1], f.origin[0]],
-              [f.dest[1], f.dest[0]],
-            ],
-          },
-        }));
-
-        const geojson = {
-          type: "FeatureCollection",
-          features: lineFeatures,
-        };
-
-        // Layer GL pode falhar se o estilo ainda nao carregou (corrida
-        // de re-render); os pinos da frota abaixo nao podem cair junto.
-        try {
-        if (map3D.getSource("fleet-corridors")) {
-          map3D.getSource("fleet-corridors").setData(geojson);
-        } else {
-          map3D.addSource("fleet-corridors", {
-            type: "geojson",
-            data: geojson,
+        // SEM linhas retas/tracejadas de veiculos (Jeffer 25/12):
+        // no mapa so a rota REAL OSRM selecionada; os outros
+        // veiculos aparecem apenas como pino. Limpa layers antigos.
+        try{
+          ["fleet-corridors-line","fleet-corridors-glow"].forEach(id=>{
+            if(map3D.getLayer&&map3D.getLayer(id))map3D.removeLayer(id);
           });
-          map3D.addLayer({
-            id: "fleet-corridors-glow",
-            type: "line",
-            source: "fleet-corridors",
-            paint: {
-              "line-color": [
-                "case",
-                ["==", ["get", "alert"], 1],
-                "#ef4444",
-                "#38bdf8",
-              ],
-              "line-width": 7,
-              "line-opacity": 0.28,
-              "line-blur": 3,
-            },
-          });
-          map3D.addLayer({
-            id: "fleet-corridors-line",
-            type: "line",
-            source: "fleet-corridors",
-            paint: {
-              "line-color": [
-                "case",
-                ["==", ["get", "alert"], 1],
-                "#f87171",
-                "#38bdf8",
-              ],
-              "line-width": 3,
-              "line-dasharray": [2.2, 1.2],
-            },
-          });
-        }
+          if(map3D.getSource&&map3D.getSource("fleet-corridors"))map3D.removeSource("fleet-corridors");
+        }catch{}
 
-        } catch { try { map3D.once("style.load", () => addFleetOverlays3D()); } catch {} }
-        state.fleet.forEach((f) => {
+        ptVisibleFleet().forEach((f) => {
           const pin = document.createElement("div");
           const isAlert =
             f.status !== "Em Trânsito" && f.status !== "Descarregando";
@@ -3699,7 +3807,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             (tileCfg.overlays || []).forEach((url) =>
               L.tileLayer(url, { maxZoom: 17 }).addTo(lm),
             );
-            state.fleet.forEach((f) => {
+            ptVisibleFleet().forEach((f) => {
               const c = getVehicleLiveCoords(f);
               L.marker([c[1], c[0]])
                 .addTo(lm)
@@ -3736,8 +3844,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           addFleetOverlays3D();
           pt1RenderRealGpsMarkers();
           startLiveTrackingLoop();
-          fetchPois();fitRouteOnMap(true);
+          fetchPois();fitRouteOnMap(true);drawRouteLineOverlay();
         });
+        // Tiles lentos/bloqueados nao podem segurar a rota real:
+        // desenha assim que o estilo existe, sem esperar o load total.
+        map3D.once("style.load", () => { addFleetOverlays3D(); drawRouteLineOverlay(); });
         map3D.on("zoomend", () => renderPoiMarkers()); // cluster por zoom; arrastar nao refaz busca POI
         // Linha da rota (overlay) acompanha qualquer movimento da camera.
         ["move","zoom","rotate","pitch","resize"].forEach(ev=>map3D.on(ev,()=>drawRouteLineOverlay()));
@@ -3756,7 +3867,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
             }
           });
           mapMarkers3D.forEach((m, idx) => {
-            const v = state.fleet[idx];
+            const v = ptVisibleFleet()[idx];
             if (v) m.setLngLat(getVehicleLiveCoords(v));
           });
         }, 250);
@@ -3976,6 +4087,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       // coordenadas, card e IA sem precisar reselecionar (residual 25/12).
       function ensureRouteSyncInitial(){
         if(!Array.isArray(state.fleet)||!state.fleet.length)return null;
+        if(ptIsDriver()){const dv=ptDriverVehicle();if(dv)state.selectedVehicleId=dv.id}
         let f=state.fleet.find(x=>x.id===state.selectedVehicleId);
         if(!f){f=state.fleet[0];state.selectedVehicleId=f.id}
         const t=state.sharedTrip||{};
@@ -3996,6 +4108,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       }
       window.ensureRouteSyncInitial=ensureRouteSyncInitial;
       function loadVehicleRoute(vehId) {
+        if(ptIsDriver()&&vehId!==state.driverVehicleId){toast("Motorista vê só a própria rota.");return}
         const f = state.fleet.find((x) => x.id === vehId);
         if (!f) return;
         state.selectedVehicleId = vehId;
@@ -6097,7 +6210,8 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       function pt13QueueSave(q){try{localStorage.setItem(PT13_QUEUE_KEY,JSON.stringify(q.slice(-200)))}catch{}}
       function pt13Vehicle(){
         const v=pt13State();
-        const f=state.fleet.find(x=>x.id===v.vehicleId)||state.fleet.find(x=>x.id===state.selectedVehicleId)||state.fleet[0]||{};
+        const f=ptIsDriver()?ptDriverVehicle()
+          :state.fleet.find(x=>x.id===v.vehicleId)||state.fleet.find(x=>x.id===state.selectedVehicleId)||state.fleet[0]||{};
         return {vehicle_id:f.plate||f.id||"motorista",plate:f.plate||null,driver:f.driver||null,id:f.id||null};
       }
       function pt13SendStatus(msg){const e=document.getElementById("pt13-send-status");if(e)e.textContent=msg}
@@ -6151,7 +6265,9 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         }
       }
       window.addEventListener("online",()=>pt13FlushQueue());
-      function pt13SetVehicle(id){const v=pt13State();v.vehicleId=id;pt13Save(v);pt13LastSentAt=0;if(pt13Last)pt13MaybeSend(pt13Last)}
+      function pt13SetVehicle(id){
+        if(ptIsDriver()&&id!==state.driverVehicleId){toast("Motorista envia GPS só do próprio veículo.");return}
+        const v=pt13State();v.vehicleId=id;pt13Save(v);pt13LastSentAt=0;if(pt13Last)pt13MaybeSend(pt13Last)}
       function pt13State(){try{return JSON.parse(localStorage.getItem(PT13_KEY))||{}}catch{return{}}}
       function pt13Save(v){try{localStorage.setItem(PT13_KEY,JSON.stringify(v))}catch{}}
       function pt13Cfg(){const v=pt13State();return{speedLimit:v.speedLimit||90,deviationKm:v.deviationKm||5,fenceRadiusM:v.fenceRadiusM||500,fenceLat:v.fenceLat??null,fenceLon:v.fenceLon??null,notify:!!v.notify}}
@@ -6326,7 +6442,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           <p id="pt13-status" style="font-weight:700">${active?"🟢 GPS real ativo neste aparelho":"⚪ GPS parado. Toque em Ativar para compartilhar a posição real deste aparelho."}</p>
           <p id="pt13-send-status" style="font-weight:700">${pt13Queue().length?("🟠 Na fila neste aparelho: "+pt13Queue().length+" leitura(s) aguardando login/internet."):"⚪ Envio à central: aguardando ativar o GPS logado."}</p>
           <label style="display:block;margin:10px 0">Veículo desta viagem
-            <select id="pt13-vehicle" onchange="pt13SetVehicle(this.value)">${state.fleet.map(f=>`<option value="${esc(f.id)}" ${f.id===pt13Vehicle().id?"selected":""}>${esc(f.plate)} — ${esc(f.driver)}</option>`).join("")}</select>
+            <select id="pt13-vehicle" onchange="pt13SetVehicle(this.value)" ${ptIsDriver()?"disabled title='Motorista: veículo definido pela empresa'":""}>${ptVisibleFleet().map(f=>`<option value="${esc(f.id)}" ${f.id===pt13Vehicle().id?"selected":""}>${esc(f.plate)} — ${esc(f.driver)}</option>`).join("")}</select>
           </label>
           <div class="grid g-4">
             <div class="kpi-card"><div class="muted">Coordenadas</div><div class="kpi-val" id="pt13-coords" style="font-size:1rem">—</div><div class="kpi-hint">Última leitura <span id="pt13-time">—</span></div></div>
@@ -6350,7 +6466,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         </div>
         <div class="card" id="route-intel-driver-card"><h3 style="margin-top:0">🧭 Na sua rota — apoio, polícia, diesel, oficina e descanso</h3>
           <div class="row" style="margin:0 0 8px">${routePointsButtonHtml()}</div>
-          <div class="map-canvas-wrap"><div id="map" style="height:52vh;min-height:380px"></div><div class="map-ai-banner" id="map-ai-banner" aria-live="polite">🤖 IA da rota: analisando…</div>${mapLegendHtml()}</div>
+          <div class="map-canvas-wrap"><div id="map" style="height:52vh;min-height:380px"></div>${mapAiHtml()}${mapLegendHtml()}</div>
           <div id="route-intel-driver" style="margin-top:12px"><p style="font-weight:700">⏳ Buscando pontos reais OpenStreetMap ao longo da rota…</p></div>
           <div class="row" style="margin-top:10px"><button class="secondary" onclick="fetchPois()">Atualizar pontos da rota</button></div>
         </div>
@@ -6515,7 +6631,11 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         toast("Dados padrão restaurados.");
       }
 
-      const _q=new URLSearchParams(location.search); const _m=parseInt(_q.get('module')); if(MODULES.some(x=>x.id===_m)) state.activeModule=_m; if(_q.has('driver')) state.activeModule=13;
+      const _q=new URLSearchParams(location.search); const _m=parseInt(_q.get('module')); if(MODULES.some(x=>x.id===_m)) state.activeModule=_m;
+      if(_q.get('role')==='empresa')state.userRole='empresa';
+      if(_q.has('driver')||_q.get('role')==='motorista'){state.userRole='motorista';state.activeModule=13;
+        const _dv=state.fleet.find(v=>v.id===state.driverVehicleId)||state.fleet[0];
+        if(_dv){state.driverVehicleId=_dv.id;state.selectedVehicleId=_dv.id;}}
       renderNav();
       renderView();
     </script>
@@ -7981,15 +8101,22 @@ function routeIntent(q){const n=norm(q);
  if(/(altura|ponte|viaduto|tunel|passa embaixo|nao passa)/.test(n))return"altura";
  if(/(pedagio)/.test(n))return"pedagio";
  return null}
-function answer(q){add(q,"user");const ri=routeIntent(q);
+function answer(q){add(q,"user");
+ if(isDriver()&&/(dre|lucro|margem|fiscal|cbs|ibs|estoque|wms|plano|preco|quanto custa|carga de retorno|radar|frota toda|outros motoristas|outro motorista|whatsapp.*cliente|copiloto)/.test(norm(q))){
+   setTimeout(()=>add("Motorista, isso é da empresa (torre) — você vê só o seu: sua rota, seu GPS (módulo 13), checklist (12) e jornada (9). Posso ajudar com posto, apoio/descanso, polícia, hospital, perigo na sua rota e seus dados (LGPD).","bot",13),250);return}
+ const ri=routeIntent(q);
  if(ri&&window.pt360RouteIntel){setTimeout(()=>add(window.pt360RouteIntel(ri),"bot",ri==="perigo"?13:1),250);return}
  const best=bestAnswer(q);setTimeout(()=>{if(best)add(best.t,"bot",best.id);else add("Posso ajudar operador e motorista: GPS/central, checklist, jornada, emergência/hospital, posto/diesel, apoio/descanso, polícia, perigo na rota, mapa, DRE/lucro, piso ANTT, diesel, carga de retorno, estoque, fiscal, manutenção, WhatsApp, planos/pagamento, login e sincronização. Ex.: “sou motorista, o que faço?” ou “como funciona o GPS?”","bot")},250)}
 window.pt360AskQuestion=q=>{panel.classList.add("open");answer(q)};
-document.getElementById("pt360-fab").onclick=()=>{panel.classList.toggle("open");if(panel.classList.contains("open")&&!msgs.children.length)add(isDriver?"Olá, motorista! Eu te ajudo em tudo: checklist, ativar GPS, jornada/pausa, hospital na rota e seus dados. Toque em um atalho ou pergunte. Emergência: SAMU 192, Bombeiros 193, PRF 191.":"Olá! Eu sou o assistente do PrimeTrack 360, conectado aos 14 módulos e ao motorista (GPS/checklist/jornada). Pergunte qualquer coisa ou toque em um atalho. Também posso refazer o tour guiado.","bot")};
+document.getElementById("pt360-fab").onclick=()=>{panel.classList.toggle("open");if(panel.classList.contains("open")&&!msgs.children.length)add(isDriver()?"Olá, motorista! Eu te ajudo em tudo: checklist, ativar GPS, jornada/pausa, hospital na rota e seus dados. Toque em um atalho ou pergunte. Emergência: SAMU 192, Bombeiros 193, PRF 191.":"Olá! Eu sou o assistente do PrimeTrack 360, conectado aos 14 módulos e ao motorista (GPS/checklist/jornada). Pergunte qualquer coisa ou toque em um atalho. Também posso refazer o tour guiado.","bot")};
 document.getElementById("pt360-form").onsubmit=e=>{e.preventDefault();const i=document.getElementById("pt360-input");if(i.value.trim()){answer(i.value.trim());i.value=""}};
-const isDriver=new URLSearchParams(location.search).has("driver");
-const chips=isDriver?[["▶ Refazer tour",null],["🚛 Sou motorista, e agora?","sou motorista o que faco"],["📍 Ativar GPS","como funciona o gps"],["✅ Checklist pré-saída","checklist pre saida"],["⏰ Jornada e pausa","jornada descanso pausa"],["🏥 Hospital/emergência","hospital emergencia samu"],["⛽ Posto/diesel perto","onde tem posto diesel perto"],["🛏 Apoio/descanso","ponto de apoio descanso"],["👮 Polícia perto","policia prf perto"],["⚠️ Perigo na rota","perigo acidente roubo na rota"],["🔒 Meus dados (LGPD)","lgpd excluir dados"]]:[["▶ Refazer tour",null],["📍 GPS do motorista","como funciona o gps"],["🏥 Hospital na rota","hospital clinica rota"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🔄 Sincronização/empresa","sincronizacao outro aparelho"],["🧭 Apoio/polícia na rota","policia prf perto"],["💎 Planos e preços","plano preco ativar"],["🎁 30 dias grátis","30 dias gratis sem cartao"],["💬 Dar feedback","feedback sugestao bug"]];
-const box=document.getElementById("pt360-chips");chips.forEach(([label,q])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>q?answer(q):(panel.classList.remove("open"),startTour(true));box.appendChild(b)});
+const isDriver=()=>new URLSearchParams(location.search).has("driver")||(window.ptRole&&ptRole()==="motorista");
+const CHIPS_DRIVER=[["▶ Refazer tour",null],["🚛 Sou motorista, e agora?","sou motorista o que faco"],["📍 Ativar GPS","como funciona o gps"],["✅ Checklist pré-saída","checklist pre saida"],["⏰ Jornada e pausa","jornada descanso pausa"],["🏥 Hospital/emergência","hospital emergencia samu"],["⛽ Posto/diesel perto","onde tem posto diesel perto"],["🛏 Apoio/descanso","ponto de apoio descanso"],["👮 Polícia perto","policia prf perto"],["⚠️ Perigo na rota","perigo acidente roubo na rota"],["🔒 Meus dados (LGPD)","lgpd excluir dados"]];
+const CHIPS_EMPRESA=[["▶ Refazer tour",null],["📍 GPS do motorista","como funciona o gps"],["🏥 Hospital na rota","hospital clinica rota"],["💰 Lucro da viagem","dre frete minimo"],["⚖ Piso ANTT","antt piso"],["🚛 Carga de retorno","radar carga vazia"],["🔄 Sincronização/empresa","sincronizacao outro aparelho"],["🧭 Apoio/polícia na rota","policia prf perto"],["💎 Planos e preços","plano preco ativar"],["🎁 30 dias grátis","30 dias gratis sem cartao"],["💬 Dar feedback","feedback sugestao bug"]];
+const box=document.getElementById("pt360-chips");
+function buildChips(){box.innerHTML="";(isDriver()?CHIPS_DRIVER:CHIPS_EMPRESA).forEach(([label,q])=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>q?answer(q):(panel.classList.remove("open"),startTour(true));box.appendChild(b)})}
+buildChips();
+window.pt360RefreshAssistant=()=>{buildChips();msgs.innerHTML=""};
 // Tour
 const steps=[
 {sel:"aside",title:"Bem-vindo ao PrimeTrack 360 👋",text:"É muita informação, mas eu te guio. À esquerda fica o menu com todos os módulos, agrupados por Operação, Financeiro/Fiscal e Segurança/IA."},
