@@ -2492,10 +2492,28 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       // da PRF, de concessionárias de pedágio nem de hospitais.
       const POI_CATEGORIES = {
         posto: { label: "Postos / Diesel", sigla: "⛽", color: "#f59e0b", filter: '["amenity"="fuel"]' },
-        descanso: { label: "Apoio / Descanso", sigla: "🛑", color: "#facc15", filter: '["amenity"~"^(rest_area|services|parking)$"]' },
+        // Apoio: no OSM rodoviario a tag real e highway=rest_area/services
+        // (amenity=rest_area/services retornou 0 Salvador->SP em 25/12).
+        // Subconsultas separadas e menores: falha de uma nao zera a outra.
+        descanso: { label: "Apoio / Descanso", sigla: "🛑", color: "#facc15", subqueries: [
+          { id: "rest_area", filter: '["highway"="rest_area"]', limit: 30 },
+          { id: "services", filter: '["highway"="services"]', limit: 30 },
+          { id: "parking", filter: '["amenity"="parking"]', limit: 20 },
+        ] },
         oficinas: { label: "Oficinas", sigla: "🔧", color: "#a855f7", filter: '["shop"~"^(car_repair|tyres)$"]' },
         policia: { label: "PRF / Polícia", sigla: "🚔", color: "#2563eb", filter: '["amenity"="police"]' },
-        hospital: { label: "Hospital / Emergência / Saúde ✚", sigla: "✚", color: "#dc2626", filters: ['["amenity"~"^(hospital|clinic|doctors)$"]','["healthcare"~"^(hospital|clinic|centre|doctor|emergency)$"]'] },
+        // Hospital/saude: tag exata por subconsulta (sem regex agrupada),
+        // hospital primeiro; clinica/medico depois, sem bloquear emergencia.
+        hospital: { label: "Hospital / Emergência / Saúde ✚", sigla: "✚", color: "#dc2626", subqueries: [
+          { id: "amenity-hospital", filter: '["amenity"="hospital"]', limit: 30 },
+          { id: "healthcare-hospital", filter: '["healthcare"="hospital"]', limit: 30 },
+          { id: "healthcare-emergency", filter: '["healthcare"="emergency"]', limit: 20 },
+          { id: "amenity-clinic", filter: '["amenity"="clinic"]', limit: 25 },
+          { id: "healthcare-clinic", filter: '["healthcare"="clinic"]', limit: 25 },
+          { id: "healthcare-centre", filter: '["healthcare"="centre"]', limit: 20 },
+          { id: "amenity-doctors", filter: '["amenity"="doctors"]', limit: 20 },
+          { id: "healthcare-doctor", filter: '["healthcare"="doctor"]', limit: 20 },
+        ] },
         pedagio: { label: "Pedágios", sigla: "🧾", color: "#059669", filter: '["barrier"="toll_booth"]' },
         altura: { label: "Altura máxima", sigla: "⚠️", color: "#dc2626", filter: '["maxheight"]["amenity"!~"^(parking|parking_entrance)$"]' },
       };
@@ -2530,7 +2548,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         if (["hospital","clinic","doctors"].includes(tags.amenity) || ["hospital","clinic","centre","doctor","emergency"].includes(tags.healthcare)) return "hospital";
         if (tags.shop === "car_repair" || tags.shop === "tyres") return "oficinas";
         if (tags.amenity === "fuel") return "posto";
-        if (["rest_area", "services", "parking"].includes(tags.amenity)) return "descanso";
+        if (["rest_area", "services"].includes(tags.highway) || ["rest_area", "services", "parking"].includes(tags.amenity)) return "descanso";
         return null;
       }
 
@@ -2707,7 +2725,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
       function poiCacheWrite(key,pois,complete){try{localStorage.setItem(POI_CACHE_KEY,JSON.stringify({at:Date.now(),key,complete:complete!==false,pois:pois.slice(0,600)}))}catch{}}
       // Cache POR CATEGORIA (25/12, lote2): falha de uma categoria nao
       // invalida nem bloqueia as outras; cada uma tem validade propria.
-      const POI_CAT_CACHE_KEY="pt360_poi_cat_v1";
+      const POI_CAT_CACHE_KEY="pt360_poi_cat_v2"; // v2: invalida apoio/hospital vazios da consulta agrupada
       let poiCategoryStatus={}; // cat -> buscando|ok|cache|falhou|cache-antigo
       window.__ptPoiCategoryStatus=poiCategoryStatus;
       function poiCatCacheAll(){try{return JSON.parse(localStorage.getItem(POI_CAT_CACHE_KEY))||{}}catch{return{}}}
@@ -2776,6 +2794,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
               +(list[1]?`<br><span class="muted">Depois: ${esc(list[1].name)} (${routeFmtKm(list[1].km)})</span>`:"")
             :poiCategoryStatus[cat]==="buscando"?`<span class="muted">⏳ Buscando esta categoria no OpenStreetMap…</span>`
             :poiCategoryStatus[cat]==="falhou"?`<span class="muted">⚠️ Esta categoria não respondeu agora (Overpass ocupado) — as outras seguem carregadas. Toque em Atualizar pontos da rota.</span>`
+            :poiCategoryStatus[cat]==="parcial"?`<span class="muted">⚠️ Parte das subconsultas desta categoria não respondeu agora — mostrando o que carregou/cache. Toque em Atualizar pontos da rota.</span>`
             :`<span class="muted">Nenhum mapeado no OpenStreetMap neste corredor — não significa que não exista.</span>`;
           return `<div class="kpi-card" data-route-cat="${cat}"><div class="muted">${label} (${list.length} no corredor)</div><div style="font-size:.98rem;line-height:1.45;margin-top:6px">${body}</div></div>`;
         }).join("");
@@ -2979,7 +2998,7 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         if(typeof ensureRouteSyncInitial==="function")ensureRouteSyncInitial();
         const{A,B,totalKm}=routeSamples(2);
         const routeKey=[A[0].toFixed(3),A[1].toFixed(3),B[0].toFixed(3),B[1].toFixed(3)].join(",");
-        const cacheKey=routeKey+"|"+active.join(",")+"|v4-cat";
+        const cacheKey=routeKey+"|"+active.join(",")+"|v5-sub";
         if(poiFetchActiveKey===cacheKey)return;
         // Categorias INDEPENDENTES (25/12: no real so postos carregaram
         // quando iam em lote). Cada categoria: consulta menor propria,
@@ -2994,10 +3013,41 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         const{samples}=routeSamples(nSamples);
         const radius=25000;
         const LIMITS={posto:80,policia:40,hospital:80,descanso:60,oficinas:60,pedagio:40,altura:80};
-        const buildQuery=(cat)=>{
+        // Apoio/hospital: ainda menor — max. 6 amostras, raio 18 km,
+        // uma tag exata por subconsulta, limite 20-30, timeout 12 s.
+        const smallSamples=samples.filter((_,i)=>i%Math.max(1,Math.ceil(samples.length/6))===0||i===samples.length-1).slice(0,6);
+        const buildQuery=(cat,sub)=>{
+          if(sub){
+            const clauses=smallSamples.map(([la,lo])=>`nwr${sub.filter}(around:18000,${la.toFixed(5)},${lo.toFixed(5)});`).join("");
+            return `[out:json][timeout:12];(${clauses});out center qt ${sub.limit||25};`;
+          }
           const filters=POI_CATEGORIES[cat].filters||[POI_CATEGORIES[cat].filter];
           const clauses=filters.flatMap(f=>samples.map(([la,lo])=>`nwr${f}(around:${radius},${la.toFixed(5)},${lo.toFixed(5)});`)).join("");
           return `[out:json][timeout:20];(${clauses});out center qt ${LIMITS[cat]||60};`;
+        };
+        const dedupePois=(pois)=>[...new Map(pois.map(x=>[`${x.name}|${x.lat.toFixed(4)}|${x.lon.toFixed(4)}`,x])).values()];
+        // Uma consulta (categoria ou subconsulta) com mirrors em rotacao
+        // propria: apoio e hospital comecam em servidores diferentes e
+        // cada subconsulta desloca o inicio, sem martelar o mesmo mirror.
+        const fetchOverpass=async(cat,sub,startOffset)=>{
+          const q=buildQuery(cat,sub);
+          for(let mi=0;mi<POI_ENDPOINTS.length;mi++){
+            if(seq!==poiFetchSeq)return null;
+            const endpoint=POI_ENDPOINTS[(startOffset+mi)%POI_ENDPOINTS.length];
+            try{
+              window.__ptPoiAttempts.push({endpoint,cat,sub:sub?sub.id:null,samples:sub?smallSamples.length:nSamples,radius:sub?18000:radius,at:Date.now()});
+              const ctrl=new AbortController();
+              const timer=setTimeout(()=>ctrl.abort(),sub?15000:22000);
+              let resp;
+              try{resp=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q),signal:ctrl.signal})}
+              finally{clearTimeout(timer)}
+              if(!resp.ok){await new Promise(r=>setTimeout(r,resp.status===429?1200:350));continue}
+              const data=await resp.json();
+              if(seq!==poiFetchSeq)return null;
+              return dedupePois(parseElements(data.elements,cat));
+            }catch{await new Promise(r=>setTimeout(r,350))}
+          }
+          return null;
         };
         const parseElements=(elements,cat)=>(elements||[]).map((e)=>{
           const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon;
@@ -3018,18 +3068,25 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
           poiCache=active.flatMap(k=>byCat[k]||[]);
           routeIntelStatus=status;
           renderPoiMarkers();renderRouteIntel();
-          const done=active.filter(k=>poiCategoryStatus[k]==="ok"||poiCategoryStatus[k]==="cache"||poiCategoryStatus[k]==="cache-antigo");
+          const done=active.filter(k=>["ok","cache","cache-antigo","parcial"].includes(poiCategoryStatus[k]));
           const counts=done.map(k=>`${POI_CATEGORIES[k].sigla} ${(byCat[k]||[]).length}`).join(" • ");
           const pending=active.filter(k=>poiCategoryStatus[k]==="buscando");
           poiStatus(pending.length
             ?`OpenStreetMap • ${counts||"buscando…"} — buscando ${pending.map(k=>POI_CATEGORIES[k].label).join(", ")}…`
             :failed.length
-              ?`⚠️ OpenStreetMap parcial • ${counts} — sem resposta agora: ${failed.map(k=>POI_CATEGORIES[k].label).join(", ")} (Overpass ocupado). Toque em Atualizar pontos da rota. © OpenStreetMap contributors`
+              ?`⚠️ OpenStreetMap parcial • ${counts} — subconsulta/categoria sem resposta agora: ${failed.map(k=>POI_CATEGORIES[k].label).join(", ")} (Overpass ocupado). Toque em Atualizar pontos da rota. © OpenStreetMap contributors`
               :`OpenStreetMap • ${poiCache.length} pontos reais no corredor (${counts}) • © OpenStreetMap contributors`);
         };
         // 1) Cache fresco por categoria entra na hora (progressivo).
         const toFetch=[];
         active.forEach(k=>{
+          const subs=POI_CATEGORIES[k].subqueries;
+          if(subs){
+            const fresh=subs.map(sub=>poiCatCacheRead(routeKey,k+":"+sub.id)).filter(c=>c&&Date.now()-c.at<POI_CACHE_TTL);
+            if(fresh.length===subs.length){byCat[k]=dedupePois(fresh.flatMap(c=>c.pois)).slice(0,LIMITS[k]||80);poiCategoryStatus[k]="cache"}
+            else{if(fresh.length)byCat[k]=dedupePois(fresh.flatMap(c=>c.pois));poiCategoryStatus[k]="buscando";toFetch.push(k)}
+            return;
+          }
           const c=poiCatCacheRead(routeKey,k);
           if(c&&Date.now()-c.at<POI_CACHE_TTL){byCat[k]=c.pois;poiCategoryStatus[k]="cache"}
           else{poiCategoryStatus[k]="buscando";toFetch.push(k)}
@@ -3039,34 +3096,41 @@ try{if(sessionStorage.getItem("pt360_entry"))document.getElementById("pt-login-g
         // 2) Cada categoria sozinha, mirrors em rotacao p/ nao martelar
         // o mesmo servidor; retry com backoff em 429/erro.
         for(let ci=0;ci<toFetch.length;ci++){
-          const cat=toFetch[ci];const q=buildQuery(cat);let ok=false;
-          for(let mi=0;mi<POI_ENDPOINTS.length&&!ok;mi++){
+          const cat=toFetch[ci];const subs=POI_CATEGORIES[cat].subqueries;
+          if(subs){
+            // Subconsultas independentes, cache por subconsulta e render
+            // progressivo: hospital carrega mesmo se doctors falhar;
+            // rest_area carrega mesmo se parking falhar.
+            const merged=[];let subOk=0,subFail=0,subStale=0;
+            for(let si=0;si<subs.length;si++){
+              const sub=subs[si];
+              const fresh=poiCatCacheRead(routeKey,cat+":"+sub.id);
+              if(fresh&&Date.now()-fresh.at<POI_CACHE_TTL){merged.push(...fresh.pois);subOk++}
+              else{
+                const startOffset=(ci*2+si*2+(cat==="hospital"?1:3))%POI_ENDPOINTS.length;
+                const pois=await fetchOverpass(cat,sub,startOffset);
+                if(seq!==poiFetchSeq)return;
+                if(pois){merged.push(...pois);subOk++;poiCatCacheWrite(routeKey,cat+":"+sub.id,pois)}
+                else if(fresh&&fresh.pois.length){merged.push(...fresh.pois);subStale++}
+                else subFail++;
+              }
+              byCat[cat]=dedupePois(merged).slice(0,LIMITS[cat]||80);
+              poiCategoryStatus[cat]=si<subs.length-1?"buscando":(subFail?(byCat[cat].length?"parcial":"falhou"):(subStale?"cache-antigo":"ok"));
+              if(si===subs.length-1&&subFail)failed.push(cat);
+              publish("parcial");
+            }
+            poiCatCacheWrite(routeKey,cat,byCat[cat]);
+          }else{
+            const pois=await fetchOverpass(cat,null,ci);
             if(seq!==poiFetchSeq)return;
-            const endpoint=POI_ENDPOINTS[(ci+mi)%POI_ENDPOINTS.length];
-            try{
-              window.__ptPoiAttempts.push({endpoint,cat,samples:nSamples,radius,at:Date.now()});
-              const ctrl=new AbortController();
-              const timer=setTimeout(()=>ctrl.abort(),22000);
-              let resp;
-              try{
-                resp=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q),signal:ctrl.signal});
-              }finally{clearTimeout(timer)}
-              if(!resp.ok){await new Promise(r=>setTimeout(r,resp.status===429?1200:400));continue}
-              const data=await resp.json();
-              if(seq!==poiFetchSeq)return;
-              let pois=parseElements(data.elements,cat);
-              pois=[...new Map(pois.map(x=>[`${x.name}|${x.lat.toFixed(4)}|${x.lon.toFixed(4)}`,x])).values()];
-              byCat[cat]=pois;poiCategoryStatus[cat]="ok";ok=true;
-              poiCatCacheWrite(routeKey,cat,pois);
-            }catch{await new Promise(r=>setTimeout(r,400))}
+            if(pois){byCat[cat]=pois;poiCategoryStatus[cat]="ok";poiCatCacheWrite(routeKey,cat,pois)}
+            else{
+              const stale=poiCatCacheRead(routeKey,cat);
+              if(stale&&stale.pois.length){byCat[cat]=stale.pois;poiCategoryStatus[cat]="cache-antigo"}
+              else{byCat[cat]=[];poiCategoryStatus[cat]="falhou";failed.push(cat)}
+            }
           }
-          if(seq!==poiFetchSeq)return;
-          if(!ok){
-            const stale=poiCatCacheRead(routeKey,cat);
-            if(stale&&stale.pois.length){byCat[cat]=stale.pois;poiCategoryStatus[cat]="cache-antigo"}
-            else{byCat[cat]=[];poiCategoryStatus[cat]="falhou";failed.push(cat)}
-          }
-          publish(ci<toFetch.length-1?"parcial":(failed.length?(poiCache.length||active.some(k=>(byCat[k]||[]).length)?"parcial":"indisponivel"):"ok"));
+          publish(ci<toFetch.length-1?"parcial":(failed.length?(active.some(k=>(byCat[k]||[]).length)?"parcial":"indisponivel"):"ok"));
         }
         if(poiFetchActiveKey===cacheKey)poiFetchActiveKey=null;
         // Cache agregado legado (compatibilidade/diagnostico).
